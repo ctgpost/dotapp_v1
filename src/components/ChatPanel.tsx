@@ -9,8 +9,9 @@ import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
   MessageSquare, ArrowLeft, Mic, Check, CheckCheck,
-  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft
+  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft, Search, Clock
 } from "lucide-react";
+import { useOfflineMessages, useOfflineCache } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import {
@@ -57,7 +58,10 @@ interface ChatPanelProps {
 
 export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   const { user } = useAuth();
+  const { isOnline, savePendingMessage, getPendingMessages } = useOfflineMessages();
+  const { cacheMessages, getCachedMessages } = useOfflineCache();
   const [messages, setMessages] = useState<Message[]>([]);
+  const [pendingMessages, setPendingMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
@@ -69,6 +73,8 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   const [forwardContacts, setForwardContacts] = useState<Contact[]>([]);
   const [selectedForwardContacts, setSelectedForwardContacts] = useState<string[]>([]);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -129,6 +135,20 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     
     setIsLoading(true);
     
+    // Try to get cached messages first for offline support
+    if (!isOnline) {
+      try {
+        const cached = await getCachedMessages(user.id, receiverId);
+        if (cached.length > 0) {
+          setMessages(cached as Message[]);
+        }
+      } catch (e) {
+        console.error("Error loading cached messages:", e);
+      }
+      setIsLoading(false);
+      return;
+    }
+    
     const { data, error } = await supabase
       .from("messages")
       .select("*")
@@ -137,6 +157,15 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
 
     if (error) {
       console.error("Error fetching messages:", error);
+      // Fallback to cached messages on error
+      try {
+        const cached = await getCachedMessages(user.id, receiverId);
+        if (cached.length > 0) {
+          setMessages(cached as Message[]);
+        }
+      } catch (e) {
+        console.error("Error loading cached messages:", e);
+      }
     } else {
       const conversationMessages = (data || []).filter(
         msg => 
@@ -145,7 +174,26 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
       );
       setMessages(conversationMessages as Message[]);
       markMessagesAsRead(conversationMessages as Message[]);
+      
+      // Cache messages for offline use
+      try {
+        await cacheMessages(conversationMessages);
+      } catch (e) {
+        console.error("Error caching messages:", e);
+      }
     }
+    
+    // Load pending messages
+    try {
+      const pending = await getPendingMessages();
+      const myPending = pending.filter(
+        p => p.receiver_id === receiverId && p.sender_id === user.id
+      );
+      setPendingMessages(myPending as Message[]);
+    } catch (e) {
+      console.error("Error loading pending messages:", e);
+    }
+    
     setIsLoading(false);
   };
 
@@ -208,18 +256,44 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   };
 
   const handleSendMessage = async () => {
-    if (!newMessage.trim()) return;
+    if (!newMessage.trim() || !user?.id) return;
+
+    const messageData = {
+      id: crypto.randomUUID(),
+      sender_id: user.id,
+      receiver_id: receiverId,
+      message_text: newMessage.trim(),
+      reply_to_id: replyingTo?.id || null,
+      created_at: new Date().toISOString(),
+      is_read: false,
+      pending: true,
+    };
 
     setIsSending(true);
+    
+    if (!isOnline) {
+      // Save to pending queue for later sync
+      await savePendingMessage(messageData);
+      setPendingMessages(prev => [...prev, messageData as Message]);
+      setNewMessage("");
+      setReplyingTo(null);
+      toast.info("মেসেজ পেন্ডিং তালিকায় যোগ হয়েছে");
+      setIsSending(false);
+      return;
+    }
+
     const { error } = await supabase.from("messages").insert({
-      sender_id: user?.id,
+      sender_id: user.id,
       receiver_id: receiverId,
       message_text: newMessage.trim(),
       reply_to_id: replyingTo?.id || null,
     });
 
     if (error) {
-      toast.error("মেসেজ পাঠাতে ব্যর্থ");
+      // Save to pending queue if failed
+      await savePendingMessage(messageData);
+      setPendingMessages(prev => [...prev, messageData as Message]);
+      toast.error("মেসেজ পাঠাতে ব্যর্থ, পেন্ডিং তালিকায় যোগ হয়েছে");
     } else {
       setNewMessage("");
       setReplyingTo(null);
@@ -589,6 +663,14 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
               </div>
             </div>
             <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowSearch(!showSearch)}
+                className={cn("h-8 w-8", showSearch && "bg-amber-100 text-amber-600")}
+              >
+                <Search className="w-4 h-4" />
+              </Button>
               {contact.contact_phone && (
                 <Button
                   variant="ghost"
@@ -614,21 +696,42 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
           </div>
         </CardHeader>
         
+        {/* Search Bar */}
+        {showSearch && (
+          <div className="px-4 py-2 border-b">
+            <Input
+              placeholder="মেসেজ সার্চ করুন..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-8 text-sm"
+              autoFocus
+            />
+          </div>
+        )}
+        
         <CardContent className="flex-1 overflow-y-auto p-4 space-y-3">
           {isLoading ? (
             <div className="flex items-center justify-center h-full">
               <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
             </div>
-          ) : messages.length === 0 ? (
+          ) : (messages.length === 0 && pendingMessages.length === 0) ? (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
               <MessageSquare className="w-12 h-12 mb-2 opacity-30" />
               <p className="text-sm">এখনো কোনো মেসেজ নেই</p>
               <p className="text-xs">কথোপকথন শুরু করুন!</p>
             </div>
           ) : (
-            messages.map((msg) => {
-              const isSent = msg.sender_id === user?.id;
-              const canEdit = isSent && !msg.audio_url && !msg.file_url;
+            <>
+            {/* Filter messages based on search */}
+            {[...messages, ...pendingMessages]
+              .filter(msg => 
+                !searchQuery || 
+                msg.message_text.toLowerCase().includes(searchQuery.toLowerCase())
+              )
+              .map((msg) => {
+                const isSent = msg.sender_id === user?.id;
+                const canEdit = isSent && !msg.audio_url && !msg.file_url;
+                const isPending = 'pending' in msg && msg.pending;
               
               return (
                 <div
@@ -693,7 +796,11 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                           {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                         {isSent && (
-                          msg.is_read ? (
+                          isPending ? (
+                            <span title="পেন্ডিং">
+                              <Clock className="w-3 h-3 text-amber-300" />
+                            </span>
+                          ) : msg.is_read ? (
                             <span title="পড়া হয়েছে">
                               <CheckCheck className="w-3 h-3 text-blue-300" />
                             </span>
@@ -708,7 +815,8 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                   </div>
                 </div>
               );
-            })
+            })}
+            </>
           )}
           
           {isTyping && (
