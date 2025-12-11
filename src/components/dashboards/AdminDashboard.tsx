@@ -6,11 +6,14 @@ import { PublicStatsView } from "@/components/PublicStatsView";
 import { ActivitiesView } from "@/components/ActivitiesView";
 import { MashwaraView } from "@/components/MashwaraView";
 import { SubUnitsList } from "@/components/SubUnitsList";
+import { PublicStatsForm } from "@/components/forms/PublicStatsForm";
+import { ActivitiesForm } from "@/components/forms/ActivitiesForm";
+import { MashwaraForm } from "@/components/forms/MashwaraForm";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { 
   Eye, FileText, Shield, 
-  ArrowLeft, Building, Users, Loader2
+  ArrowLeft, Building, Users, Loader2, Plus
 } from "lucide-react";
 
 interface Unit {
@@ -20,6 +23,7 @@ interface Unit {
 }
 
 type TabType = "public" | "activities" | "mashwara";
+type FormType = "none" | "public" | "activities" | "mashwara";
 
 export function AdminDashboard() {
   const { profile, roles } = useAuth();
@@ -27,6 +31,8 @@ export function AdminDashboard() {
   const [selectedSubUnit, setSelectedSubUnit] = useState<{ id: string; name: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabType>("public");
+  const [showForm, setShowForm] = useState<FormType>("none");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Find the user's primary unit (first role's unit)
   const primaryRole = roles[0];
@@ -56,11 +62,18 @@ export function AdminDashboard() {
   const handleSelectSubUnit = (unitId: string, unitName: string) => {
     setSelectedSubUnit({ id: unitId, name: unitName });
     setActiveTab("public");
+    setShowForm("none");
   };
 
   const handleBackToMyUnit = () => {
     setSelectedSubUnit(null);
     setActiveTab("public");
+    setShowForm("none");
+  };
+
+  const handleFormSuccess = () => {
+    setShowForm("none");
+    setRefreshKey(prev => prev + 1);
   };
 
   // Determine which tabs are available
@@ -74,6 +87,9 @@ export function AdminDashboard() {
         { id: "activities" as TabType, label: "Karguzari", icon: FileText },
         { id: "mashwara" as TabType, label: "Internal Mashwara", icon: Shield },
       ];
+
+  // Can add content only if viewing own unit
+  const canAddContent = !selectedSubUnit && myUnit;
 
   if (isLoading) {
     return (
@@ -159,7 +175,10 @@ export function AdminDashboard() {
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      setShowForm("none");
+                    }}
                     className={cn(
                       "flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium text-sm transition-all whitespace-nowrap",
                       isActive 
@@ -172,20 +191,58 @@ export function AdminDashboard() {
                   </button>
                 );
               })}
+
+              {/* Add Button */}
+              {canAddContent && (
+                <Button
+                  variant="golden"
+                  size="sm"
+                  className="ml-auto gap-2"
+                  onClick={() => setShowForm(activeTab)}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span className="hidden sm:inline">Add {tabs.find(t => t.id === activeTab)?.label}</span>
+                </Button>
+              )}
             </div>
 
+            {/* Form Panels */}
+            {showForm === "public" && myUnit && (
+              <PublicStatsForm
+                unitId={myUnit.id}
+                onSuccess={handleFormSuccess}
+                onCancel={() => setShowForm("none")}
+              />
+            )}
+            {showForm === "activities" && myUnit && (
+              <ActivitiesForm
+                unitId={myUnit.id}
+                onSuccess={handleFormSuccess}
+                onCancel={() => setShowForm("none")}
+              />
+            )}
+            {showForm === "mashwara" && myUnit && (
+              <MashwaraForm
+                unitId={myUnit.id}
+                onSuccess={handleFormSuccess}
+                onCancel={() => setShowForm("none")}
+              />
+            )}
+
             {/* Tab Content */}
-            <div>
-              {activeTab === "public" && (
-                <PublicStatsView unitId={selectedSubUnit?.id || myUnit?.id || ""} />
-              )}
-              {activeTab === "activities" && (
-                <ActivitiesView unitId={selectedSubUnit?.id || myUnit?.id || ""} />
-              )}
-              {activeTab === "mashwara" && !selectedSubUnit && myUnit && (
-                <MashwaraView unitId={myUnit.id} canAccess={true} />
-              )}
-            </div>
+            {showForm === "none" && (
+              <div>
+                {activeTab === "public" && (
+                  <PublicStatsView key={`public-${refreshKey}`} unitId={selectedSubUnit?.id || myUnit?.id || ""} />
+                )}
+                {activeTab === "activities" && (
+                  <ActivitiesView key={`activities-${refreshKey}`} unitId={selectedSubUnit?.id || myUnit?.id || ""} />
+                )}
+                {activeTab === "mashwara" && !selectedSubUnit && myUnit && (
+                  <MashwaraView key={`mashwara-${refreshKey}`} unitId={myUnit.id} canAccess={true} />
+                )}
+              </div>
+            )}
           </div>
 
           {/* Sub-Units Panel */}
