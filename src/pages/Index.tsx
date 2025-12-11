@@ -1,12 +1,116 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { Button } from "@/components/ui/button";
+import { Navbar } from "@/components/Navbar";
+import { HierarchyNode } from "@/components/HierarchyNode";
+import { DataPageCard } from "@/components/DataPageCard";
+import { Globe, Users, Shield, ArrowRight, Layers } from "lucide-react";
+import { Link } from "react-router-dom";
+
+const hierarchyLevels = [
+  { level: "global", name: "Tabligh Global", count: 195 },
+  { level: "country", name: "Bangladesh", count: 8 },
+  { level: "division", name: "Dhaka Division", count: 17 },
+  { level: "district", name: "Gazipur District", count: 5 },
+];
 
 const Index = () => {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
-      </div>
+    <div className="min-h-screen bg-background">
+      <Navbar />
+      
+      {/* Hero Section */}
+      <section className="relative pt-24 pb-16 overflow-hidden">
+        <div className="absolute inset-0 geometric-pattern opacity-50" />
+        <div className="container mx-auto px-4 relative z-10">
+          <div className="max-w-4xl mx-auto text-center">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6 animate-fade-up opacity-0" style={{ animationDelay: "0ms", animationFillMode: "forwards" }}>
+              <Globe className="w-4 h-4" />
+              Global Community Management
+            </div>
+            
+            <h1 className="font-display text-4xl md:text-6xl font-bold text-foreground mb-6 animate-fade-up opacity-0" style={{ animationDelay: "100ms", animationFillMode: "forwards" }}>
+              Unite & Manage Your{" "}
+              <span className="text-gradient-primary">Tabligh Community</span>
+            </h1>
+            
+            <p className="text-lg text-muted-foreground mb-8 max-w-2xl mx-auto animate-fade-up opacity-0" style={{ animationDelay: "200ms", animationFillMode: "forwards" }}>
+              From Global to Masjid level — organize, report, and collaborate across 8 hierarchical levels with role-based access control.
+            </p>
+            
+            <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-up opacity-0" style={{ animationDelay: "300ms", animationFillMode: "forwards" }}>
+              <Link to="/auth">
+                <Button variant="hero" size="xl" className="gap-2 w-full sm:w-auto">
+                  Get Started
+                  <ArrowRight className="w-5 h-5" />
+                </Button>
+              </Link>
+              <Link to="/hierarchy">
+                <Button variant="outline" size="xl" className="gap-2 w-full sm:w-auto">
+                  <Layers className="w-5 h-5" />
+                  View Hierarchy
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Hierarchy Preview */}
+      <section className="py-16 bg-secondary/30">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12">
+            <h2 className="font-display text-3xl font-bold text-foreground mb-4">8-Level Hierarchy Structure</h2>
+            <p className="text-muted-foreground max-w-xl mx-auto">From Global oversight to individual Masjid units, every level is connected.</p>
+          </div>
+          
+          <div className="max-w-md mx-auto space-y-3">
+            {hierarchyLevels.map((item, i) => (
+              <HierarchyNode key={item.level} {...item} delay={i * 100} />
+            ))}
+            <div className="text-center text-muted-foreground text-sm pt-2">+ 4 more levels: Upazila → Union → Village → Unit</div>
+          </div>
+        </div>
+      </section>
+
+      {/* Data Pages */}
+      <section className="py-16">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12">
+            <h2 className="font-display text-3xl font-bold text-foreground mb-4">Data Segmentation</h2>
+            <p className="text-muted-foreground max-w-xl mx-auto">Three distinct access levels ensure data security and proper visibility.</p>
+          </div>
+          
+          <div className="grid md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+            <DataPageCard
+              page="public"
+              title="Public Stats"
+              description="General statistics visible to all authenticated members globally."
+              accessLevel="Everyone"
+              delay={0}
+            />
+            <DataPageCard
+              page="activities"
+              title="Karguzari Report"
+              description="Activity reports accessible by unit members and immediate upper admins."
+              accessLevel="Unit + Upper Admin"
+              delay={100}
+            />
+            <DataPageCard
+              page="mashwara"
+              title="Internal Mashwara"
+              description="Confidential decisions and funds. Only unit Amir & Shura can access."
+              accessLevel="Amir & Shura Only"
+              delay={200}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="py-8 border-t border-border/50">
+        <div className="container mx-auto px-4 text-center text-muted-foreground text-sm">
+          <p>TablighManager — Secure Community Management</p>
+        </div>
+      </footer>
     </div>
   );
 };
