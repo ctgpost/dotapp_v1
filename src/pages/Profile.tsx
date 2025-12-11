@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import { User, Calendar, Clock, Save, Loader2 } from "lucide-react";
+import { DataBackupRestore } from "@/components/DataBackupRestore";
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -78,7 +79,7 @@ const Profile = () => {
 
   return (
     <AppLayout>
-      <div className="p-4 md:p-8 max-w-2xl mx-auto">
+      <div className="p-4 md:p-8 max-w-2xl mx-auto space-y-6">
         {/* Header */}
         <div className="text-center mb-8 animate-fade-up opacity-0" style={{ animationDelay: "0ms", animationFillMode: "forwards" }}>
           <div className="w-20 h-20 mx-auto rounded-2xl btn-golden flex items-center justify-center mb-4">
@@ -192,6 +193,14 @@ const Profile = () => {
               </>
             )}
           </Button>
+        </div>
+
+        {/* Data Backup & Restore */}
+        <div 
+          className="animate-fade-up opacity-0"
+          style={{ animationDelay: "200ms", animationFillMode: "forwards" }}
+        >
+          <DataBackupRestore />
         </div>
       </div>
     </AppLayout>

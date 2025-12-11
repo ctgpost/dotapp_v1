@@ -9,7 +9,7 @@ import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
   MessageSquare, ArrowLeft, Mic, Check, CheckCheck,
-  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft, Search, Clock, Pin
+  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft, Search, Clock, Pin, Star
 } from "lucide-react";
 import { useOfflineMessages, useOfflineCache } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
@@ -43,6 +43,7 @@ interface Message {
   is_edited?: boolean;
   reply_to_id?: string | null;
   is_pinned?: boolean;
+  is_starred?: boolean;
   pending?: boolean;
 }
 
@@ -432,7 +433,24 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     }
   };
 
+  const handleStarMessage = async (messageId: string, currentStarred: boolean) => {
+    const { error } = await supabase
+      .from("messages")
+      .update({ is_starred: !currentStarred })
+      .eq("id", messageId);
+
+    if (error) {
+      toast.error("স্টার করতে ব্যর্থ");
+    } else {
+      setMessages(prev => 
+        prev.map(m => m.id === messageId ? { ...m, is_starred: !currentStarred } : m)
+      );
+      toast.success(currentStarred ? "স্টার সরানো হয়েছে" : "স্টার করা হয়েছে");
+    }
+  };
+
   const pinnedMessages = messages.filter(m => m.is_pinned);
+  const starredMessages = messages.filter(m => m.is_starred);
 
   const handleEditMessage = async () => {
     if (!editingMessage || !editText.trim()) return;
@@ -798,6 +816,10 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                             <Pin className="w-4 h-4 mr-2" />
                             {msg.is_pinned ? "আনপিন করুন" : "পিন করুন"}
                           </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStarMessage(msg.id, msg.is_starred || false)}>
+                            <Star className={cn("w-4 h-4 mr-2", msg.is_starred && "fill-amber-400 text-amber-400")} />
+                            {msg.is_starred ? "স্টার সরান" : "স্টার করুন"}
+                          </DropdownMenuItem>
                           {canEdit && (
                             <DropdownMenuItem onClick={() => openEditDialog(msg)}>
                               <Edit2 className="w-4 h-4 mr-2" />
@@ -831,6 +853,9 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                         "flex items-center gap-1 text-[10px] mt-1",
                         isSent ? "text-white/70 justify-end" : "text-muted-foreground"
                       )}>
+                        {msg.is_starred && (
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                        )}
                         {msg.is_edited && <span>(এডিটেড)</span>}
                         <span>
                           {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
