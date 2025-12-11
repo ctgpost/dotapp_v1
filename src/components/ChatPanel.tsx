@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
-  MessageSquare, ArrowLeft, Mic
+  MessageSquare, ArrowLeft, Mic, Check, CheckCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -107,6 +107,31 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
             (newMsg.sender_id === receiverId && newMsg.receiver_id === user?.id)
           ) {
             setMessages(prev => [...prev, newMsg]);
+            
+            // Mark as read if we're the receiver
+            if (newMsg.receiver_id === user?.id) {
+              supabase
+                .from("messages")
+                .update({ is_read: true })
+                .eq("id", newMsg.id);
+            }
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "messages",
+        },
+        (payload) => {
+          const updatedMsg = payload.new as Message;
+          // Update read status for our sent messages
+          if (updatedMsg.sender_id === user?.id) {
+            setMessages(prev => 
+              prev.map(m => m.id === updatedMsg.id ? { ...m, is_read: updatedMsg.is_read } : m)
+            );
           }
         }
       )
@@ -276,12 +301,25 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                   ) : (
                     <p className="text-sm whitespace-pre-wrap">{msg.message_text}</p>
                   )}
-                  <p className={cn(
-                    "text-[10px] mt-1",
-                    isSent ? "text-white/70" : "text-muted-foreground"
+                  <div className={cn(
+                    "flex items-center gap-1 text-[10px] mt-1",
+                    isSent ? "text-white/70 justify-end" : "text-muted-foreground"
                   )}>
-                    {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </p>
+                    <span>
+                      {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    {isSent && (
+                      msg.is_read ? (
+                        <span title="পড়া হয়েছে">
+                          <CheckCheck className="w-3 h-3 text-blue-300" />
+                        </span>
+                      ) : (
+                        <span title="পাঠানো হয়েছে">
+                          <Check className="w-3 h-3" />
+                        </span>
+                      )
+                    )}
+                  </div>
                 </div>
               </div>
             );

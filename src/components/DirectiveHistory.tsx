@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -42,6 +43,8 @@ export function DirectiveHistory() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [filterType, setFilterType] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
 
   useEffect(() => {
     if (user) {
@@ -159,13 +162,24 @@ export function DirectiveHistory() {
   };
 
   const filteredDirectives = directives.filter(d => {
+    // Search filter
     const search = searchTerm.toLowerCase();
-    return (
+    const matchesSearch = 
       d.title.toLowerCase().includes(search) ||
       (d.message?.toLowerCase().includes(search) || false) ||
       (d.target_user?.full_name?.toLowerCase().includes(search) || false) ||
-      (d.target_unit?.name?.toLowerCase().includes(search) || false)
-    );
+      (d.target_unit?.name?.toLowerCase().includes(search) || false);
+    
+    // Type filter
+    const matchesType = filterType === "all" || d.directive_type === filterType;
+    
+    // Status filter
+    const matchesStatus = 
+      filterStatus === "all" || 
+      (filterStatus === "read" && d.is_read) ||
+      (filterStatus === "unread" && !d.is_read);
+    
+    return matchesSearch && matchesType && matchesStatus;
   });
 
   // Group directives by date
@@ -212,15 +226,63 @@ export function DirectiveHistory() {
           </span>
         </div>
         
-        {/* Search */}
-        <div className="relative mt-3">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="টাইটেল, মেসেজ বা প্রাপক দিয়ে খুঁজুন..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
+        {/* Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="টাইটেল, মেসেজ বা প্রাপক..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <Select value={filterType} onValueChange={setFilterType}>
+            <SelectTrigger>
+              <SelectValue placeholder="টাইপ ফিল্টার" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">সব টাইপ</SelectItem>
+              <SelectItem value="announcement">
+                <span className="flex items-center gap-2">
+                  <Info className="w-4 h-4 text-blue-500" />
+                  ঘোষণা
+                </span>
+              </SelectItem>
+              <SelectItem value="warning">
+                <span className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-500" />
+                  সতর্কতা
+                </span>
+              </SelectItem>
+              <SelectItem value="instruction">
+                <span className="flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-green-500" />
+                  নির্দেশনা
+                </span>
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger>
+              <SelectValue placeholder="স্ট্যাটাস ফিল্টার" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">সব স্ট্যাটাস</SelectItem>
+              <SelectItem value="read">
+                <span className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-green-500" />
+                  পড়া হয়েছে
+                </span>
+              </SelectItem>
+              <SelectItem value="unread">
+                <span className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-amber-500" />
+                  অপঠিত
+                </span>
+              </SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </CardHeader>
       
