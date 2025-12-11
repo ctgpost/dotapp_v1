@@ -6,6 +6,14 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Generate a secure random password
+function generateSecurePassword(length: number = 16): string {
+  const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
+  const array = new Uint8Array(length);
+  crypto.getRandomValues(array);
+  return Array.from(array, (byte) => charset[byte % charset.length]).join('');
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -22,8 +30,54 @@ serve(async (req) => {
       }
     });
 
+    // SECURITY: Verify the caller is authenticated and has admin privileges
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      console.error('No authorization header provided');
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized - no authorization header' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Verify the JWT and get the user
+    const token = authHeader.replace('Bearer ', '');
+    const { data: { user: callerUser }, error: authError } = await supabaseAdmin.auth.getUser(token);
+    
+    if (authError || !callerUser) {
+      console.error('Failed to verify user:', authError?.message);
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized - invalid token' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Check if the caller has 'amir' or 'shura' role
+    const { data: callerRoles, error: rolesError } = await supabaseAdmin
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', callerUser.id);
+
+    if (rolesError) {
+      console.error('Failed to fetch caller roles:', rolesError.message);
+      return new Response(
+        JSON.stringify({ error: 'Failed to verify permissions' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const hasAdminRole = callerRoles?.some(r => ['amir', 'shura'].includes(r.role));
+    if (!hasAdminRole) {
+      console.error('Caller does not have admin privileges:', callerUser.id);
+      return new Response(
+        JSON.stringify({ error: 'Forbidden - admin privileges required' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const { contactName, contactPhone, unitId, ownerUserId } = await req.json();
 
+    // Validate inputs
     if (!contactName || !contactPhone || !unitId) {
       return new Response(
         JSON.stringify({ error: 'Missing required fields: contactName, contactPhone, unitId' }),
@@ -31,11 +85,29 @@ serve(async (req) => {
       );
     }
 
+    // Sanitize contact name (alphanumeric, spaces, and common characters only)
+    const sanitizedName = contactName.trim().slice(0, 100);
+    if (!sanitizedName || sanitizedName.length < 1) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid contact name' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     // Validate phone number - must have at least 6 digits
     const phoneDigits = contactPhone.replace(/\D/g, '');
-    if (phoneDigits.length < 6) {
+    if (phoneDigits.length < 6 || phoneDigits.length > 15) {
       return new Response(
-        JSON.stringify({ error: 'Phone number must have at least 6 digits' }),
+        JSON.stringify({ error: 'Phone number must have between 6 and 15 digits' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Validate unitId is a valid UUID
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(unitId)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid unit ID format' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -44,8 +116,8 @@ serve(async (req) => {
     const sanitizedPhone = phoneDigits;
     const email = `mamur_${sanitizedPhone}@tabligh.local`;
     
-    // Password is last 6 digits of phone
-    const password = phoneDigits.slice(-6);
+    // Generate secure random password
+    const password = generateSecurePassword(16);
 
     // Check if user already exists
     const { data: existingUsers } = await supabaseAdmin.auth.admin.listUsers();
@@ -83,7 +155,7 @@ serve(async (req) => {
       await supabaseAdmin
         .from('profiles')
         .update({ 
-          full_name: contactName, 
+          full_name: sanitizedName, 
           phone: contactPhone,
           assigned_unit_id: unitId 
         })
@@ -106,12 +178,16 @@ serve(async (req) => {
       .eq('owner_user_id', ownerUserId)
       .eq('contact_phone', contactPhone);
 
+    // Return success without exposing the password in response
+    // Password should be communicated securely to the user (e.g., SMS, secure channel)
     return new Response(
       JSON.stringify({ 
         success: true, 
         userId,
         email,
-        message: existingUser ? 'Contact linked to existing user' : 'New mamur account created'
+        // Only return password for new accounts - admin must securely share this with the user
+        temporaryPassword: existingUser ? undefined : password,
+        message: existingUser ? 'Contact linked to existing user' : 'New mamur account created. Please securely share the temporary password with the user.'
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

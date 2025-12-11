@@ -111,7 +111,8 @@ export function ContactsManager({ onOpenChat }: ContactsManagerProps) {
           console.error("Error creating mamur account:", error);
           toast.warning("Contact added but mamur account creation failed");
         } else if (data?.success) {
-          toast.success(`Mamur account created! Login: mamur_${phoneDigits}@tabligh.local, Password: ${phoneDigits.slice(-6)}`);
+          // Don't display credentials in UI for security - admin must share securely
+          toast.success("Mamur account created! Please securely share the login credentials with the user.");
         }
       } catch (err) {
         console.error("Error invoking function:", err);
@@ -284,7 +285,7 @@ export function ContactsManager({ onOpenChat }: ContactsManagerProps) {
               />
               {isAdminOrModerator && (
                 <p className="text-xs text-muted-foreground">
-                  📱 A mamur account will be created. Password: last 6 digits of phone.
+                  📱 A mamur account will be created with a secure password.
                 </p>
               )}
             </div>
