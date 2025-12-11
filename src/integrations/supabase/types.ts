@@ -93,28 +93,40 @@ export type Database = {
       profiles: {
         Row: {
           assigned_unit_id: string | null
+          chilla_days: number | null
           created_at: string
           full_name: string | null
           id: string
+          last_chilla_date: string | null
+          last_three_day_date: string | null
           phone: string | null
+          three_day_counts: number | null
           updated_at: string
           user_id: string
         }
         Insert: {
           assigned_unit_id?: string | null
+          chilla_days?: number | null
           created_at?: string
           full_name?: string | null
           id?: string
+          last_chilla_date?: string | null
+          last_three_day_date?: string | null
           phone?: string | null
+          three_day_counts?: number | null
           updated_at?: string
           user_id: string
         }
         Update: {
           assigned_unit_id?: string | null
+          chilla_days?: number | null
           created_at?: string
           full_name?: string | null
           id?: string
+          last_chilla_date?: string | null
+          last_three_day_date?: string | null
           phone?: string | null
+          three_day_counts?: number | null
           updated_at?: string
           user_id?: string
         }
