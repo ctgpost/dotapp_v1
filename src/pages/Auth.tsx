@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -7,11 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import { Mail, Lock, User, ArrowRight, Loader2, Home, Building, Shield, Phone } from "lucide-react";
+import { Mail, Lock, User, ArrowRight, Loader2, Home, Building, Shield, Phone, Check, ChevronsUpDown } from "lucide-react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 const authSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
@@ -168,6 +170,8 @@ const Auth = () => {
     }
   };
 
+  const levelOrder = ["global", "country", "division", "district", "upazila", "union", "village", "unit"];
+  
   const getLevelLabel = (level: string) => {
     const labels: Record<string, string> = {
       global: "🌍 Global",
@@ -181,6 +185,21 @@ const Auth = () => {
     };
     return labels[level] || level;
   };
+
+  // Group units by hierarchy level
+  const groupedUnits = useMemo(() => {
+    const groups: Record<string, Unit[]> = {};
+    levelOrder.forEach(level => {
+      const levelUnits = units.filter(u => u.level === level);
+      if (levelUnits.length > 0) {
+        groups[level] = levelUnits;
+      }
+    });
+    return groups;
+  }, [units]);
+
+  const selectedUnit = units.find(u => u.id === selectedUnitId);
+  const [unitSearchOpen, setUnitSearchOpen] = useState(false);
 
   if (authLoading) {
     return (
@@ -238,32 +257,62 @@ const Auth = () => {
                   </div>
                 </div>
 
-                {/* Unit Selection */}
+                {/* Unit Selection with Search */}
                 <div className="space-y-2">
-                  <Label htmlFor="unit">Select Unit</Label>
-                  <div className="relative">
-                    <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
-                    <Select value={selectedUnitId} onValueChange={setSelectedUnitId}>
-                      <SelectTrigger className="pl-10">
-                        <SelectValue placeholder={loadingUnits ? "Loading units..." : "Select your unit"} />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-60 bg-background z-50">
-                        {units.length === 0 && !loadingUnits && (
-                          <SelectItem value="no-units" disabled>
-                            No units available
-                          </SelectItem>
+                  <Label>Select Unit</Label>
+                  <Popover open={unitSearchOpen} onOpenChange={setUnitSearchOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={unitSearchOpen}
+                        className="w-full justify-between pl-10 relative"
+                      >
+                        <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                        {loadingUnits ? (
+                          <span className="text-muted-foreground">Loading units...</span>
+                        ) : selectedUnit ? (
+                          <span className="flex items-center gap-2 truncate">
+                            <span className="text-xs text-muted-foreground">{getLevelLabel(selectedUnit.level)}</span>
+                            <span>{selectedUnit.name}</span>
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">Search and select your unit...</span>
                         )}
-                        {units.map((unit) => (
-                          <SelectItem key={unit.id} value={unit.id}>
-                            <span className="flex items-center gap-2">
-                              <span className="text-xs text-muted-foreground">{getLevelLabel(unit.level)}</span>
-                              <span>{unit.name}</span>
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-background border z-50" align="start">
+                      <Command>
+                        <CommandInput placeholder="Search units..." />
+                        <CommandList>
+                          <CommandEmpty>No unit found.</CommandEmpty>
+                          {Object.entries(groupedUnits).map(([level, levelUnits]) => (
+                            <CommandGroup key={level} heading={getLevelLabel(level)}>
+                              {levelUnits.map((unit) => (
+                                <CommandItem
+                                  key={unit.id}
+                                  value={`${unit.name} ${level}`}
+                                  onSelect={() => {
+                                    setSelectedUnitId(unit.id);
+                                    setUnitSearchOpen(false);
+                                  }}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      selectedUnitId === unit.id ? "opacity-100" : "opacity-0"
+                                    )}
+                                  />
+                                  {unit.name}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          ))}
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
                 </div>
 
                 {/* Role Selection */}
