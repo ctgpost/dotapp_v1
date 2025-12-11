@@ -132,9 +132,15 @@
     @apply border-border;
   }
 
+  html {
+    background: linear-gradient(to bottom, hsl(var(--background)), hsl(var(--background-end)));
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
   body {
     @apply text-foreground font-body antialiased;
-    background: linear-gradient(to bottom, hsl(var(--background)), hsl(var(--background-end)));
+    background: transparent;
     min-height: 100vh;
   }
 
@@ -156,7 +162,7 @@
     @apply rounded-xl shadow-dark;
   }
 
-  /* Golden glossy button effect */
+  /* Golden glossy button effect with shimmer */
   .btn-golden {
     background: linear-gradient(135deg, #FFD700 0%, #FFC107 50%, #FFFDD0 100%);
     color: #3D2914;
@@ -172,19 +178,15 @@
     position: absolute;
     top: 0;
     left: -100%;
-    width: 100%;
+    width: 50%;
     height: 100%;
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(255, 255, 255, 0.4),
+      rgba(255, 255, 255, 0.6),
       transparent
     );
-    transition: left 0.5s ease;
-  }
-
-  .btn-golden:hover::before {
-    left: 100%;
+    animation: shimmer 2.5s ease-in-out infinite;
   }
 
   .btn-golden:hover {
@@ -194,6 +196,25 @@
 
   .btn-golden:active {
     transform: scale(0.98);
+  }
+
+  /* Active tab with golden border */
+  .tab-active {
+    border-bottom: 3px solid #FFD700;
+    color: #B8860B;
+  }
+
+  /* Nav item active state */
+  .nav-active {
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(255, 193, 7, 0.1));
+    border-left: 3px solid #FFD700;
+    color: #B8860B;
+  }
+
+  .nav-active-mobile {
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(255, 193, 7, 0.1));
+    border-top: 3px solid #FFD700;
+    color: #B8860B;
   }
 
   /* Geometric pattern overlay */
@@ -220,10 +241,6 @@
 
   .animate-scale-in {
     animation: scaleIn 0.3s ease-out forwards;
-  }
-
-  .animate-shine {
-    animation: shine 2s ease-in-out infinite;
   }
 
   .animation-delay-100 { animation-delay: 100ms; }
@@ -264,11 +281,11 @@
   }
 }
 
-@keyframes shine {
-  0%, 100% {
-    opacity: 1;
+@keyframes shimmer {
+  0% {
+    left: -100%;
   }
-  50% {
-    opacity: 0.8;
+  50%, 100% {
+    left: 150%;
   }
 }
