@@ -12,6 +12,7 @@ import { MashwaraForm } from "@/components/forms/MashwaraForm";
 import { CommunicationPanel } from "@/components/CommunicationPanel";
 import { StatsChart } from "@/components/StatsChart";
 import { UnitManagement } from "@/components/UnitManagement";
+import { AdminManagement } from "@/components/AdminManagement";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { ChatPanel } from "@/components/ChatPanel";
 import {
   Crown, Users, Building, Send, MessageCircle, Eye, FileText, Shield,
-  AlertTriangle, Info, Loader2, Phone, Search, Plus, ArrowLeft, Settings
+  AlertTriangle, Info, Loader2, Phone, Search, Plus, ArrowLeft, Settings, UserCog
 } from "lucide-react";
 
 interface UnitAdmin {
@@ -55,7 +56,7 @@ interface Unit {
 
 type TabType = "public" | "activities" | "mashwara";
 type FormType = "none" | "public" | "activities" | "mashwara";
-type ViewMode = "admin-panel" | "unit-management" | "my-unit";
+type ViewMode = "admin-panel" | "admin-management" | "unit-management" | "my-unit";
 
 export function SuperAdminDashboard() {
   const { user, roles, profile } = useAuth();
@@ -350,18 +351,22 @@ export function SuperAdminDashboard() {
 
         {/* View Mode Tabs */}
         <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as ViewMode)} className="mb-6">
-          <TabsList className="grid w-full max-w-2xl grid-cols-3">
+          <TabsList className="grid w-full max-w-3xl grid-cols-4">
             <TabsTrigger value="admin-panel" className="gap-2">
               <Users className="w-4 h-4" />
-              Admin Panel
+              <span className="hidden sm:inline">Admin Panel</span>
+            </TabsTrigger>
+            <TabsTrigger value="admin-management" className="gap-2">
+              <UserCog className="w-4 h-4" />
+              <span className="hidden sm:inline">Admin Manage</span>
             </TabsTrigger>
             <TabsTrigger value="unit-management" className="gap-2">
               <Settings className="w-4 h-4" />
-              Unit Management
+              <span className="hidden sm:inline">Unit Manage</span>
             </TabsTrigger>
             <TabsTrigger value="my-unit" className="gap-2">
               <Building className="w-4 h-4" />
-              My Unit
+              <span className="hidden sm:inline">My Unit</span>
             </TabsTrigger>
           </TabsList>
 
@@ -575,6 +580,11 @@ export function SuperAdminDashboard() {
                 </Card>
               </div>
             </div>
+          </TabsContent>
+
+          {/* Admin Management View */}
+          <TabsContent value="admin-management" className="mt-6">
+            <AdminManagement />
           </TabsContent>
 
           {/* Unit Management View */}
