@@ -1,0 +1,270 @@
+import { useState, useEffect, useRef } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { toast } from "sonner";
+import { 
+  Send, X, Phone, Video, Loader2, 
+  MessageSquare, ArrowLeft
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface Message {
+  id: string;
+  sender_id: string;
+  receiver_id: string;
+  message_text: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+interface Contact {
+  id: string;
+  contact_name: string;
+  contact_phone: string | null;
+  contact_user_id: string | null;
+}
+
+interface ChatPanelProps {
+  contact: Contact;
+  onClose: () => void;
+}
+
+export function ChatPanel({ contact, onClose }: ChatPanelProps) {
+  const { user } = useAuth();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSending, setIsSending] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const receiverId = contact.contact_user_id || contact.id;
+
+  useEffect(() => {
+    if (user) {
+      fetchMessages();
+      subscribeToMessages();
+    }
+  }, [user, contact.id]);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const fetchMessages = async () => {
+    setIsLoading(true);
+    const { data, error } = await supabase
+      .from("messages")
+      .select("*")
+      .or(`and(sender_id.eq.${user?.id},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${user?.id})`)
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      console.error("Error fetching messages:", error);
+    } else {
+      setMessages(data || []);
+      // Mark unread messages as read
+      markMessagesAsRead(data || []);
+    }
+    setIsLoading(false);
+  };
+
+  const markMessagesAsRead = async (msgs: Message[]) => {
+    const unreadIds = msgs
+      .filter(m => m.receiver_id === user?.id && !m.is_read)
+      .map(m => m.id);
+
+    if (unreadIds.length > 0) {
+      await supabase
+        .from("messages")
+        .update({ is_read: true })
+        .in("id", unreadIds);
+    }
+  };
+
+  const subscribeToMessages = () => {
+    const channel = supabase
+      .channel(`messages-${contact.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+        },
+        (payload) => {
+          const newMsg = payload.new as Message;
+          if (
+            (newMsg.sender_id === user?.id && newMsg.receiver_id === receiverId) ||
+            (newMsg.sender_id === receiverId && newMsg.receiver_id === user?.id)
+          ) {
+            setMessages(prev => [...prev, newMsg]);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  };
+
+  const handleSendMessage = async () => {
+    if (!newMessage.trim()) return;
+
+    setIsSending(true);
+    const { error } = await supabase.from("messages").insert({
+      sender_id: user?.id,
+      receiver_id: receiverId,
+      message_text: newMessage.trim(),
+    });
+
+    if (error) {
+      toast.error("Failed to send message");
+    } else {
+      setNewMessage("");
+    }
+    setIsSending(false);
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  const handleCall = () => {
+    if (contact.contact_phone) {
+      window.location.href = `tel:${contact.contact_phone}`;
+    } else {
+      toast.error("No phone number available");
+    }
+  };
+
+  const handleVideoCall = () => {
+    toast.info("Video call feature coming soon!");
+  };
+
+  return (
+    <Card className="card-white flex flex-col h-[500px]">
+      <CardHeader className="pb-3 border-b">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+            <div className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center">
+              <MessageSquare className="w-5 h-5 text-amber-600" />
+            </div>
+            <div>
+              <CardTitle className="text-base">{contact.contact_name}</CardTitle>
+              {contact.contact_phone && (
+                <p className="text-xs text-muted-foreground">{contact.contact_phone}</p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            {contact.contact_phone && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleCall}
+                className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-100"
+              >
+                <Phone className="w-4 h-4" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleVideoCall}
+              className="h-8 w-8 text-sky-600 hover:text-sky-700 hover:bg-sky-100"
+            >
+              <Video className="w-4 h-4" />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      
+      <CardContent className="flex-1 overflow-y-auto p-4 space-y-3">
+        {isLoading ? (
+          <div className="flex items-center justify-center h-full">
+            <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+            <MessageSquare className="w-12 h-12 mb-2 opacity-30" />
+            <p className="text-sm">No messages yet</p>
+            <p className="text-xs">Start a conversation!</p>
+          </div>
+        ) : (
+          messages.map((msg) => {
+            const isSent = msg.sender_id === user?.id;
+            return (
+              <div
+                key={msg.id}
+                className={cn(
+                  "flex",
+                  isSent ? "justify-end" : "justify-start"
+                )}
+              >
+                <div
+                  className={cn(
+                    "max-w-[75%] px-4 py-2 rounded-2xl",
+                    isSent
+                      ? "bg-amber-500 text-white rounded-br-sm"
+                      : "bg-secondary text-foreground rounded-bl-sm"
+                  )}
+                >
+                  <p className="text-sm whitespace-pre-wrap">{msg.message_text}</p>
+                  <p className={cn(
+                    "text-[10px] mt-1",
+                    isSent ? "text-white/70" : "text-muted-foreground"
+                  )}>
+                    {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                </div>
+              </div>
+            );
+          })
+        )}
+        <div ref={messagesEndRef} />
+      </CardContent>
+
+      {/* Message Input */}
+      <div className="p-4 border-t">
+        <div className="flex gap-2">
+          <Input
+            placeholder="Type a message..."
+            value={newMessage}
+            onChange={(e) => setNewMessage(e.target.value)}
+            onKeyPress={handleKeyPress}
+            className="flex-1"
+          />
+          <Button
+            variant="golden"
+            size="icon"
+            onClick={handleSendMessage}
+            disabled={isSending || !newMessage.trim()}
+          >
+            {isSending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Send className="w-4 h-4" />
+            )}
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
