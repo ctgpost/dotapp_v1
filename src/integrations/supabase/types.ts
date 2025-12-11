@@ -278,6 +278,7 @@ export type Database = {
           is_edited: boolean | null
           is_pinned: boolean | null
           is_read: boolean
+          is_starred: boolean | null
           message_text: string
           receiver_id: string
           reply_to_id: string | null
@@ -295,6 +296,7 @@ export type Database = {
           is_edited?: boolean | null
           is_pinned?: boolean | null
           is_read?: boolean
+          is_starred?: boolean | null
           message_text: string
           receiver_id: string
           reply_to_id?: string | null
@@ -312,6 +314,7 @@ export type Database = {
           is_edited?: boolean | null
           is_pinned?: boolean | null
           is_read?: boolean
+          is_starred?: boolean | null
           message_text?: string
           receiver_id?: string
           reply_to_id?: string | null

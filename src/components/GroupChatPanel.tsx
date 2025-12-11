@@ -8,7 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { 
   ArrowLeft, Send, Loader2, Users, Phone, Mic, 
-  Image, Paperclip, FileText, MoreVertical, Trash2, Forward, Search, Pin, Clock, Check
+  Image, Paperclip, FileText, MoreVertical, Trash2, Forward, Search, Pin, Clock, Check, Star
 } from "lucide-react";
 import { VoiceRecorder, AudioPlayer } from "./VoiceRecorder";
 import {
@@ -47,6 +47,7 @@ interface Message {
   created_at: string;
   is_read: boolean;
   is_pinned?: boolean;
+  is_starred?: boolean;
   pending?: boolean;
 }
 
@@ -312,6 +313,22 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
     }
   };
 
+  const handleStarMessage = async (messageId: string, currentStarred: boolean) => {
+    const { error } = await supabase
+      .from("messages")
+      .update({ is_starred: !currentStarred })
+      .eq("id", messageId);
+
+    if (error) {
+      toast.error("স্টার করতে ব্যর্থ");
+    } else {
+      setMessages(prev => 
+        prev.map(m => m.id === messageId ? { ...m, is_starred: !currentStarred } : m)
+      );
+      toast.success(currentStarred ? "স্টার সরানো হয়েছে" : "স্টার করা হয়েছে");
+    }
+  };
+
   const pinnedMessages = messages.filter(m => m.is_pinned);
 
   const handleGroupCall = () => {
@@ -498,6 +515,12 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
                               >
                                 <Pin className="w-4 h-4 mr-2" />
                                 {msg.is_pinned ? "আনপিন করুন" : "পিন করুন"}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                onClick={() => handleStarMessage(msg.id, msg.is_starred || false)}
+                              >
+                                <Star className={cn("w-4 h-4 mr-2", msg.is_starred && "fill-amber-400 text-amber-400")} />
+                                {msg.is_starred ? "স্টার সরান" : "স্টার করুন"}
                               </DropdownMenuItem>
                               <DropdownMenuItem 
                                 onClick={() => handleDeleteMessage(msg.id)}
