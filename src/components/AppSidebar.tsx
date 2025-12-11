@@ -4,6 +4,7 @@ import { Home, LayoutDashboard, User, Menu, X, LogOut } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "@/components/NotificationBell";
 
 const navItems = [
   { href: "/", label: "Home", icon: Home },
@@ -83,6 +84,10 @@ export function AppSidebar() {
           <div className="p-4 border-t border-border/50">
             {!isCollapsed ? (
               <div className="space-y-3">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs text-muted-foreground">Notifications</span>
+                  <NotificationBell />
+                </div>
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center">
                     <User className="w-4 h-4 text-amber-600" />
