@@ -47,7 +47,13 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const presenceChannelRef = useRef<RealtimeChannel | null>(null);
 
+  // Get the correct receiver ID - prioritize contact_user_id
   const receiverId = contact.contact_user_id || contact.id;
+  console.log("ChatPanel initialized with:", { 
+    contactId: contact.id, 
+    contactUserId: contact.contact_user_id,
+    receiverId 
+  });
 
   // Subscribe to presence for typing indicator
   useEffect(() => {
@@ -93,18 +99,34 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   };
 
   const fetchMessages = async () => {
+    if (!user?.id || !receiverId) {
+      console.log("Missing user or receiver ID:", { userId: user?.id, receiverId });
+      setIsLoading(false);
+      return;
+    }
+    
     setIsLoading(true);
+    console.log("Fetching messages between:", { userId: user.id, receiverId });
+    
+    // Use separate conditions for better RLS compatibility
     const { data, error } = await supabase
       .from("messages")
       .select("*")
-      .or(`and(sender_id.eq.${user?.id},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${user?.id})`)
+      .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
       .order("created_at", { ascending: true });
 
     if (error) {
       console.error("Error fetching messages:", error);
     } else {
-      setMessages(data || []);
-      markMessagesAsRead(data || []);
+      // Filter messages for this specific conversation
+      const conversationMessages = (data || []).filter(
+        msg => 
+          (msg.sender_id === user.id && msg.receiver_id === receiverId) ||
+          (msg.sender_id === receiverId && msg.receiver_id === user.id)
+      );
+      console.log("Filtered conversation messages:", conversationMessages.length);
+      setMessages(conversationMessages);
+      markMessagesAsRead(conversationMessages);
     }
     setIsLoading(false);
   };
