@@ -276,6 +276,7 @@ export type Database = {
           file_url: string | null
           id: string
           is_edited: boolean | null
+          is_pinned: boolean | null
           is_read: boolean
           message_text: string
           receiver_id: string
@@ -292,6 +293,7 @@ export type Database = {
           file_url?: string | null
           id?: string
           is_edited?: boolean | null
+          is_pinned?: boolean | null
           is_read?: boolean
           message_text: string
           receiver_id: string
@@ -308,6 +310,7 @@ export type Database = {
           file_url?: string | null
           id?: string
           is_edited?: boolean | null
+          is_pinned?: boolean | null
           is_read?: boolean
           message_text?: string
           receiver_id?: string
