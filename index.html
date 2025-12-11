@@ -1,26 +1,68 @@
 <!doctype html>
-<html lang="en">
+<html lang="bn">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- TODO: Set the document title to the name of your application -->
-    <title>Lovable App</title>
-    <meta name="description" content="Lovable Generated Project" />
-    <meta name="author" content="Lovable" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#FFD700" />
+    
+    <title>TablighManager - তাবলীগ ম্যানেজার</title>
+    <meta name="description" content="তাবলীগ জামাত ব্যবস্থাপনা অ্যাপ - সহজে আপনার ইউনিট পরিচালনা করুন" />
+    <meta name="author" content="TablighManager" />
 
-    <!-- TODO: Update og:title to match your application name -->
-    <meta property="og:title" content="Lovable App" />
-    <meta property="og:description" content="Lovable Generated Project" />
+    <meta property="og:title" content="TablighManager - তাবলীগ ম্যানেজার" />
+    <meta property="og:description" content="তাবলীগ জামাত ব্যবস্থাপনা অ্যাপ" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <meta property="og:image" content="/pwa-512x512.png" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@Lovable" />
-    <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <meta name="twitter:site" content="@TablighManager" />
+    <meta name="twitter:image" content="/pwa-512x512.png" />
+
+    <link rel="apple-touch-icon" href="/pwa-192x192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    
+    <style>
+      /* Disable pull-to-refresh on mobile */
+      html, body {
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+      body {
+        touch-action: pan-x pan-y;
+      }
+    </style>
   </head>
 
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Disable pull-to-refresh and other refresh gestures on mobile
+      document.addEventListener('touchmove', function(e) {
+        if (e.touches.length > 1) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+      
+      // Disable context menu long-press
+      document.addEventListener('contextmenu', function(e) {
+        if (window.innerWidth <= 768) {
+          e.preventDefault();
+        }
+      });
+      
+      // Disable keyboard shortcuts for refresh
+      document.addEventListener('keydown', function(e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'r' || e.key === 'R')) {
+          e.preventDefault();
+        }
+        if (e.key === 'F5') {
+          e.preventDefault();
+        }
+      });
+    </script>
   </body>
 </html>
