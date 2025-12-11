@@ -31,6 +31,7 @@ interface Unit {
   level: string;
   description: string | null;
   parent_id: string | null;
+  display_order: number;
 }
 
 type UnitLevel = "global" | "country" | "division" | "district" | "upazila" | "union" | "village" | "unit";
@@ -65,7 +66,9 @@ interface SortableUnitItemProps {
   canAddChild: boolean;
   editName: string;
   editDescription: string;
+  editParentId: string | null;
   isSaving: boolean;
+  allUnits: Unit[];
   onToggleExpand: () => void;
   onEdit: () => void;
   onSaveEdit: () => void;
@@ -74,6 +77,7 @@ interface SortableUnitItemProps {
   onDelete: () => void;
   onEditNameChange: (value: string) => void;
   onEditDescriptionChange: (value: string) => void;
+  onEditParentChange: (value: string | null) => void;
   getLevelIcon: (level: string) => React.ElementType;
   getLevelLabel: (level: string) => string;
 }
@@ -87,7 +91,9 @@ function SortableUnitItem({
   canAddChild,
   editName,
   editDescription,
+  editParentId,
   isSaving,
+  allUnits,
   onToggleExpand,
   onEdit,
   onSaveEdit,
@@ -96,6 +102,7 @@ function SortableUnitItem({
   onDelete,
   onEditNameChange,
   onEditDescriptionChange,
+  onEditParentChange,
   getLevelIcon,
   getLevelLabel,
 }: SortableUnitItemProps) {
@@ -152,20 +159,45 @@ function SortableUnitItem({
 
         {/* Unit Info or Edit Form */}
         {isEditing ? (
-          <div className="flex-1 flex flex-col sm:flex-row gap-2">
-            <Input
-              value={editName}
-              onChange={(e) => onEditNameChange(e.target.value)}
-              placeholder="Unit name"
-              className="flex-1 h-9 bg-background border-border text-foreground"
-              autoFocus
-            />
-            <Input
-              value={editDescription}
-              onChange={(e) => onEditDescriptionChange(e.target.value)}
-              placeholder="Description (optional)"
-              className="flex-1 h-9 bg-background border-border text-foreground"
-            />
+          <div className="flex-1 flex flex-col gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input
+                value={editName}
+                onChange={(e) => onEditNameChange(e.target.value)}
+                placeholder="Unit name"
+                className="flex-1 h-9 bg-background border-border text-foreground"
+                autoFocus
+              />
+              <Input
+                value={editDescription}
+                onChange={(e) => onEditDescriptionChange(e.target.value)}
+                placeholder="Description (optional)"
+                className="flex-1 h-9 bg-background border-border text-foreground"
+              />
+            </div>
+            {unit.level !== "global" && (
+              <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
+                <Label className="text-sm text-muted-foreground whitespace-nowrap">Move to:</Label>
+                <select
+                  value={editParentId || ""}
+                  onChange={(e) => onEditParentChange(e.target.value || null)}
+                  className="flex-1 h-9 px-3 rounded-md border border-border bg-background text-foreground text-sm"
+                >
+                  {allUnits
+                    .filter(u => {
+                      // Can only move to units one level above
+                      const targetLevelIndex = getLevelIndex(unit.level) - 1;
+                      const parentLevel = UNIT_LEVELS[targetLevelIndex]?.value;
+                      return u.level === parentLevel && u.id !== unit.id;
+                    })
+                    .map(u => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} ({getLevelLabel(u.level)})
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
             <div className="flex gap-1">
               <Button
                 variant="default"
@@ -259,6 +291,7 @@ export function UnitManagement() {
   const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
+  const [editParentId, setEditParentId] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -276,8 +309,8 @@ export function UnitManagement() {
     setIsLoading(true);
     const { data, error } = await supabase
       .from("units")
-      .select("id, name, level, description, parent_id")
-      .order("level", { ascending: true })
+      .select("id, name, level, description, parent_id, display_order")
+      .order("display_order", { ascending: true })
       .order("name", { ascending: true });
 
     if (error) {
@@ -359,6 +392,7 @@ export function UnitManagement() {
     setEditingUnit(unit);
     setEditName(unit.name);
     setEditDescription(unit.description || "");
+    setEditParentId(unit.parent_id);
     setShowForm(false);
   };
 
@@ -366,6 +400,7 @@ export function UnitManagement() {
     setEditingUnit(null);
     setEditName("");
     setEditDescription("");
+    setEditParentId(null);
   };
 
   const handleSaveEdit = async () => {
@@ -375,22 +410,32 @@ export function UnitManagement() {
     }
 
     setIsSaving(true);
+    
+    const updateData: { name: string; description: string | null; parent_id?: string | null } = {
+      name: editName.trim(),
+      description: editDescription.trim() || null,
+    };
+
+    // If parent changed, update parent_id
+    if (editParentId !== editingUnit.parent_id && editingUnit.level !== "global") {
+      updateData.parent_id = editParentId;
+    }
+
     const { error } = await supabase
       .from("units")
-      .update({
-        name: editName.trim(),
-        description: editDescription.trim() || null,
-      })
+      .update(updateData)
       .eq("id", editingUnit.id);
 
     if (error) {
       console.error("Error updating unit:", error);
       toast({ title: "Error", description: "Failed to update unit", variant: "destructive" });
     } else {
-      toast({ title: "Updated", description: `${editName} updated successfully` });
+      const movedMessage = editParentId !== editingUnit.parent_id ? " and moved" : "";
+      toast({ title: "Updated", description: `${editName} updated${movedMessage} successfully` });
       setEditingUnit(null);
       setEditName("");
       setEditDescription("");
+      setEditParentId(null);
       fetchUnits();
     }
     setIsSaving(false);
@@ -448,11 +493,49 @@ export function UnitManagement() {
       return;
     }
 
-    // For now, just show a message - full reordering would need an order column in DB
-    toast({ 
-      title: "Reorder", 
-      description: "Unit reordering noted. (Full reorder requires database order column)", 
-    });
+    // Get all siblings and reorder them
+    const siblings = units
+      .filter(u => u.parent_id === draggedUnit.parent_id)
+      .sort((a, b) => a.display_order - b.display_order);
+    
+    const oldIndex = siblings.findIndex(u => u.id === draggedUnit.id);
+    const newIndex = siblings.findIndex(u => u.id === targetUnit.id);
+    
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    // Reorder the array
+    const reorderedSiblings = [...siblings];
+    reorderedSiblings.splice(oldIndex, 1);
+    reorderedSiblings.splice(newIndex, 0, draggedUnit);
+
+    // Update display_order for all affected units
+    const updates = reorderedSiblings.map((unit, index) => ({
+      id: unit.id,
+      display_order: index + 1,
+    }));
+
+    // Optimistically update local state
+    setUnits(prev => prev.map(u => {
+      const update = updates.find(upd => upd.id === u.id);
+      return update ? { ...u, display_order: update.display_order } : u;
+    }));
+
+    // Persist to database
+    for (const update of updates) {
+      const { error } = await supabase
+        .from("units")
+        .update({ display_order: update.display_order })
+        .eq("id", update.id);
+      
+      if (error) {
+        console.error("Error updating order:", error);
+        toast({ title: "Error", description: "Failed to save order", variant: "destructive" });
+        fetchUnits(); // Revert to DB state
+        return;
+      }
+    }
+
+    toast({ title: "Reordered", description: "Unit order saved" });
   };
 
   const getLevelIcon = (level: string) => {
@@ -522,7 +605,9 @@ export function UnitManagement() {
                 canAddChild={canAddChild}
                 editName={editName}
                 editDescription={editDescription}
+                editParentId={editParentId}
                 isSaving={isSaving}
+                allUnits={units}
                 onToggleExpand={() => toggleExpand(unit.id)}
                 onEdit={() => handleEditUnit(unit)}
                 onSaveEdit={handleSaveEdit}
@@ -531,6 +616,7 @@ export function UnitManagement() {
                 onDelete={() => handleDeleteUnit(unit)}
                 onEditNameChange={setEditName}
                 onEditDescriptionChange={setEditDescription}
+                onEditParentChange={setEditParentId}
                 getLevelIcon={getLevelIcon}
                 getLevelLabel={getLevelLabel}
               />
