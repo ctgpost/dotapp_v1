@@ -9,7 +9,7 @@ import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
   MessageSquare, ArrowLeft, Mic, Check, CheckCheck,
-  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward
+  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RealtimeChannel } from "@supabase/supabase-js";
@@ -40,6 +40,7 @@ interface Message {
   file_type?: string | null;
   file_name?: string | null;
   is_edited?: boolean;
+  reply_to_id?: string | null;
 }
 
 interface Contact {
@@ -67,6 +68,7 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
   const [forwardContacts, setForwardContacts] = useState<Contact[]>([]);
   const [selectedForwardContacts, setSelectedForwardContacts] = useState<string[]>([]);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -213,12 +215,14 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
       sender_id: user?.id,
       receiver_id: receiverId,
       message_text: newMessage.trim(),
+      reply_to_id: replyingTo?.id || null,
     });
 
     if (error) {
       toast.error("মেসেজ পাঠাতে ব্যর্থ");
     } else {
       setNewMessage("");
+      setReplyingTo(null);
     }
     setIsSending(false);
   };
@@ -507,56 +511,61 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     toast.info("ভিডিও কল শীঘ্রই আসছে!");
   };
 
+  const getReplyMessage = (replyId: string | null | undefined): Message | undefined => {
+    if (!replyId) return undefined;
+    return messages.find(m => m.id === replyId);
+  };
+
   const renderMessageContent = (msg: Message) => {
-    // Image message
-    if (msg.file_url && msg.file_type?.includes('image')) {
-      return (
-        <div className="py-1">
-          <img 
-            src={msg.file_url} 
-            alt={msg.file_name || 'Image'} 
-            className="max-w-full rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
-            style={{ maxHeight: '200px' }}
-            onClick={() => setImagePreview(msg.file_url!)}
-          />
-        </div>
-      );
-    }
+    const replyMsg = getReplyMessage(msg.reply_to_id);
     
-    // File message
-    if (msg.file_url && !msg.file_type?.includes('image')) {
-      return (
-        <a 
-          href={msg.file_url} 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 py-1 hover:underline"
-        >
-          <FileText className="w-5 h-5" />
-          <span className="text-sm">{msg.file_name || 'File'}</span>
-        </a>
-      );
-    }
-    
-    // Voice message
-    if (msg.audio_url) {
-      return (
-        <div className="py-1">
-          <div className="flex items-center gap-2 mb-1">
-            <Mic className="w-4 h-4" />
-            <span className="text-sm">Voice Message</span>
-          </div>
-          <AudioPlayer 
-            audioUrl={msg.audio_url} 
-            duration={msg.audio_duration || undefined}
-          />
-        </div>
-      );
-    }
-    
-    // Text message
     return (
-      <p className="text-sm whitespace-pre-wrap">{msg.message_text}</p>
+      <>
+        {replyMsg && (
+          <div className="mb-2 p-2 rounded bg-black/10 dark:bg-white/10 border-l-2 border-amber-500">
+            <p className="text-xs opacity-70 truncate">
+              <CornerUpLeft className="w-3 h-3 inline mr-1" />
+              {replyMsg.message_text.substring(0, 50)}
+              {replyMsg.message_text.length > 50 ? '...' : ''}
+            </p>
+          </div>
+        )}
+        {/* Image message */}
+        {msg.file_url && msg.file_type?.includes('image') ? (
+          <div className="py-1">
+            <img 
+              src={msg.file_url} 
+              alt={msg.file_name || 'Image'} 
+              className="max-w-full rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+              style={{ maxHeight: '200px' }}
+              onClick={() => setImagePreview(msg.file_url!)}
+            />
+          </div>
+        ) : msg.file_url && !msg.file_type?.includes('image') ? (
+          <a 
+            href={msg.file_url} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 py-1 hover:underline"
+          >
+            <FileText className="w-5 h-5" />
+            <span className="text-sm">{msg.file_name || 'File'}</span>
+          </a>
+        ) : msg.audio_url ? (
+          <div className="py-1">
+            <div className="flex items-center gap-2 mb-1">
+              <Mic className="w-4 h-4" />
+              <span className="text-sm">Voice Message</span>
+            </div>
+            <AudioPlayer 
+              audioUrl={msg.audio_url} 
+              duration={msg.audio_duration || undefined}
+            />
+          </div>
+        ) : (
+          <p className="text-sm whitespace-pre-wrap">{msg.message_text}</p>
+        )}
+      </>
     );
   };
 
@@ -642,6 +651,10 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setReplyingTo(msg)}>
+                            <Reply className="w-4 h-4 mr-2" />
+                            রিপ্লাই করুন
+                          </DropdownMenuItem>
                           {canEdit && (
                             <DropdownMenuItem onClick={() => openEditDialog(msg)}>
                               <Edit2 className="w-4 h-4 mr-2" />
@@ -712,6 +725,21 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
           
           <div ref={messagesEndRef} />
         </CardContent>
+
+        {/* Reply Preview */}
+        {replyingTo && (
+          <div className="px-4 py-2 bg-secondary/50 border-t flex items-center justify-between">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <Reply className="w-4 h-4 text-amber-600 flex-shrink-0" />
+              <p className="text-sm truncate">
+                রিপ্লাই: {replyingTo.message_text.substring(0, 40)}...
+              </p>
+            </div>
+            <Button variant="ghost" size="icon" onClick={() => setReplyingTo(null)} className="h-6 w-6">
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        )}
 
         {/* Message Input */}
         <div className="p-4 border-t">

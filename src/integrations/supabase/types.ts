@@ -279,6 +279,7 @@ export type Database = {
           is_read: boolean
           message_text: string
           receiver_id: string
+          reply_to_id: string | null
           sender_id: string
           updated_at: string | null
         }
@@ -294,6 +295,7 @@ export type Database = {
           is_read?: boolean
           message_text: string
           receiver_id: string
+          reply_to_id?: string | null
           sender_id: string
           updated_at?: string | null
         }
@@ -309,10 +311,19 @@ export type Database = {
           is_read?: boolean
           message_text?: string
           receiver_id?: string
+          reply_to_id?: string | null
           sender_id?: string
           updated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "messages_reply_to_id_fkey"
+            columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       notifications: {
         Row: {
