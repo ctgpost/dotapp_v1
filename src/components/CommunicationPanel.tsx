@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ContactsManager } from "./ContactsManager";
 import { ChatPanel } from "./ChatPanel";
 import { GroupChatPanel } from "./GroupChatPanel";
+import { RecentConversations } from "./RecentConversations";
 
 interface Contact {
   id: string;
@@ -43,6 +44,12 @@ export function CommunicationPanel() {
   }
 
   return (
-    <ContactsManager onOpenChat={handleOpenChat} />
+    <div className="space-y-4">
+      {/* Recent Conversations - shows chats from anyone who messaged you */}
+      <RecentConversations onOpenChat={handleOpenChat} />
+      
+      {/* Your own contacts */}
+      <ContactsManager onOpenChat={handleOpenChat} />
+    </div>
   );
 }
