@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Bell, Check, FileText, BarChart3, Shield, AlertTriangle, Info, MessageCircle } from "lucide-react";
+import { Bell, Check, FileText, BarChart3, Shield, AlertTriangle, Info, MessageCircle, BellRing } from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
+import { requestNotificationPermission, showPushNotification } from "@/utils/pushNotifications";
 
 interface Notification {
   id: string;
@@ -50,6 +51,9 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (!user) return;
+
+    // Request notification permission on mount
+    requestNotificationPermission();
 
     const fetchAll = async () => {
       // Fetch notifications
@@ -134,6 +138,11 @@ export function NotificationBell() {
             title: n.title,
             description: n.message || "নতুন নোটিফিকেশন এসেছে",
           });
+          
+          // Show desktop push notification
+          showPushNotification(n.title, {
+            body: n.message || "নতুন নোটিফিকেশন এসেছে",
+          });
         }
       )
       .subscribe();
@@ -167,6 +176,11 @@ export function NotificationBell() {
             title: `📢 ${d.title}`,
             description: d.message || "Global Amir থেকে নতুন ডিরেক্টিভ",
             variant: d.directive_type === "warning" ? "destructive" : "default",
+          });
+          
+          // Show desktop push notification
+          showPushNotification(`📢 ${d.title}`, {
+            body: d.message || "Global Amir থেকে নতুন ডিরেক্টিভ",
           });
         }
       )
