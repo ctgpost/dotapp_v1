@@ -9,7 +9,7 @@ import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
   MessageSquare, ArrowLeft, Mic, Check, CheckCheck,
-  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft, Search, Clock
+  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft, Search, Clock, Pin
 } from "lucide-react";
 import { useOfflineMessages, useOfflineCache } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
@@ -42,6 +42,8 @@ interface Message {
   file_name?: string | null;
   is_edited?: boolean;
   reply_to_id?: string | null;
+  is_pinned?: boolean;
+  pending?: boolean;
 }
 
 interface Contact {
@@ -414,6 +416,24 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     }
   };
 
+  const handlePinMessage = async (messageId: string, currentPinned: boolean) => {
+    const { error } = await supabase
+      .from("messages")
+      .update({ is_pinned: !currentPinned })
+      .eq("id", messageId);
+
+    if (error) {
+      toast.error("পিন করতে ব্যর্থ");
+    } else {
+      setMessages(prev => 
+        prev.map(m => m.id === messageId ? { ...m, is_pinned: !currentPinned } : m)
+      );
+      toast.success(currentPinned ? "আনপিন করা হয়েছে" : "পিন করা হয়েছে");
+    }
+  };
+
+  const pinnedMessages = messages.filter(m => m.is_pinned);
+
   const handleEditMessage = async () => {
     if (!editingMessage || !editText.trim()) return;
 
@@ -709,6 +729,22 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
           </div>
         )}
         
+        {/* Pinned Messages */}
+        {pinnedMessages.length > 0 && (
+          <div className="px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border-b">
+            <p className="text-xs font-medium text-amber-600 flex items-center gap-1 mb-1">
+              <Pin className="w-3 h-3" /> পিন করা মেসেজ ({pinnedMessages.length})
+            </p>
+            <div className="space-y-1">
+              {pinnedMessages.slice(0, 2).map(pm => (
+                <p key={pm.id} className="text-xs truncate text-muted-foreground">
+                  {pm.message_text}
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
+        
         <CardContent className="flex-1 overflow-y-auto p-4 space-y-3">
           {isLoading ? (
             <div className="flex items-center justify-center h-full">
@@ -757,6 +793,10 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                           <DropdownMenuItem onClick={() => setReplyingTo(msg)}>
                             <Reply className="w-4 h-4 mr-2" />
                             রিপ্লাই করুন
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handlePinMessage(msg.id, msg.is_pinned || false)}>
+                            <Pin className="w-4 h-4 mr-2" />
+                            {msg.is_pinned ? "আনপিন করুন" : "পিন করুন"}
                           </DropdownMenuItem>
                           {canEdit && (
                             <DropdownMenuItem onClick={() => openEditDialog(msg)}>

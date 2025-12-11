@@ -8,7 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { 
   ArrowLeft, Send, Loader2, Users, Phone, Mic, 
-  Image, Paperclip, FileText, MoreVertical, Trash2, Forward
+  Image, Paperclip, FileText, MoreVertical, Trash2, Forward, Search, Pin, Clock, Check
 } from "lucide-react";
 import { VoiceRecorder, AudioPlayer } from "./VoiceRecorder";
 import {
@@ -25,6 +25,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useOfflineMessages, useOfflineCache } from "@/hooks/use-offline";
 
 interface Contact {
   id: string;
@@ -45,6 +46,8 @@ interface Message {
   file_name?: string | null;
   created_at: string;
   is_read: boolean;
+  is_pinned?: boolean;
+  pending?: boolean;
 }
 
 interface GroupChatPanelProps {
@@ -54,11 +57,16 @@ interface GroupChatPanelProps {
 
 export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
   const { user } = useAuth();
+  const { isOnline, savePendingMessage } = useOfflineMessages();
+  const { cacheData, getCachedData } = useOfflineCache();
   const [messages, setMessages] = useState<Message[]>([]);
+  const [pendingMessages, setPendingMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -110,6 +118,19 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
     if (!user || contactUserIds.length === 0) return;
 
     setIsLoading(true);
+    
+    const cacheKey = `group-messages-${contactUserIds.sort().join('-')}`;
+    
+    // Try cache first if offline
+    if (!isOnline) {
+      const cached = await getCachedData<Message[]>(cacheKey);
+      if (cached) {
+        setMessages(cached);
+      }
+      setIsLoading(false);
+      return;
+    }
+    
     const { data, error } = await supabase
       .from("messages")
       .select("*")
@@ -122,8 +143,16 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
 
     if (error) {
       console.error("Error fetching messages:", error);
+      // Try cache on error
+      const cached = await getCachedData<Message[]>(cacheKey);
+      if (cached) {
+        setMessages(cached);
+      }
     } else {
-      setMessages((data || []) as Message[]);
+      const msgs = (data || []) as Message[];
+      setMessages(msgs);
+      // Cache for offline
+      await cacheData(cacheKey, msgs);
       scrollToBottom();
     }
     setIsLoading(false);
@@ -267,6 +296,24 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
     }
   };
 
+  const handlePinMessage = async (messageId: string, currentPinned: boolean) => {
+    const { error } = await supabase
+      .from("messages")
+      .update({ is_pinned: !currentPinned })
+      .eq("id", messageId);
+
+    if (error) {
+      toast.error("পিন করতে ব্যর্থ");
+    } else {
+      setMessages(prev => 
+        prev.map(m => m.id === messageId ? { ...m, is_pinned: !currentPinned } : m)
+      );
+      toast.success(currentPinned ? "আনপিন করা হয়েছে" : "পিন করা হয়েছে");
+    }
+  };
+
+  const pinnedMessages = messages.filter(m => m.is_pinned);
+
   const handleGroupCall = () => {
     const firstWithPhone = contacts.find(c => c.contact_phone);
     if (firstWithPhone?.contact_phone) {
@@ -359,18 +406,57 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
                 </p>
               </div>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleGroupCall}
-              className="text-green-600 hover:text-green-700 hover:bg-green-100"
-            >
-              <Phone className="w-5 h-5" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowSearch(!showSearch)}
+                className={cn("h-8 w-8", showSearch && "bg-amber-100 text-amber-600")}
+              >
+                <Search className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleGroupCall}
+                className="text-green-600 hover:text-green-700 hover:bg-green-100"
+              >
+                <Phone className="w-5 h-5" />
+              </Button>
+            </div>
           </div>
         </CardHeader>
 
         <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
+          {/* Search Bar */}
+          {showSearch && (
+            <div className="px-4 py-2 border-b">
+              <Input
+                placeholder="মেসেজ সার্চ করুন..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 text-sm"
+                autoFocus
+              />
+            </div>
+          )}
+          
+          {/* Pinned Messages */}
+          {pinnedMessages.length > 0 && (
+            <div className="px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border-b">
+              <p className="text-xs font-medium text-amber-600 flex items-center gap-1 mb-1">
+                <Pin className="w-3 h-3" /> পিন করা মেসেজ ({pinnedMessages.length})
+              </p>
+              <div className="space-y-1">
+                {pinnedMessages.slice(0, 2).map(pm => (
+                  <p key={pm.id} className="text-xs truncate text-muted-foreground">
+                    {pm.message_text}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+          
           <ScrollArea className="flex-1 p-4">
             {isLoading ? (
               <div className="flex items-center justify-center h-full">
@@ -382,8 +468,13 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
               </div>
             ) : (
               <div className="space-y-3">
-                {messages.map((msg) => {
-                  const isSent = msg.sender_id === user?.id;
+                {messages
+                  .filter(msg => 
+                    !searchQuery || 
+                    msg.message_text.toLowerCase().includes(searchQuery.toLowerCase())
+                  )
+                  .map((msg) => {
+                    const isSent = msg.sender_id === user?.id;
                   return (
                     <div
                       key={msg.id}
@@ -402,6 +493,12 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                              <DropdownMenuItem 
+                                onClick={() => handlePinMessage(msg.id, msg.is_pinned || false)}
+                              >
+                                <Pin className="w-4 h-4 mr-2" />
+                                {msg.is_pinned ? "আনপিন করুন" : "পিন করুন"}
+                              </DropdownMenuItem>
                               <DropdownMenuItem 
                                 onClick={() => handleDeleteMessage(msg.id)}
                                 className="text-red-600"
