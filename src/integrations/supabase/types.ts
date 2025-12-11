@@ -52,6 +52,50 @@ export type Database = {
           },
         ]
       }
+      baytul_mal: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          created_by: string
+          description: string | null
+          id: string
+          transaction_date: string
+          transaction_type: string
+          unit_id: string
+        }
+        Insert: {
+          amount?: number
+          category: string
+          created_at?: string
+          created_by: string
+          description?: string | null
+          id?: string
+          transaction_date?: string
+          transaction_type: string
+          unit_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: string
+          transaction_date?: string
+          transaction_type?: string
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "baytul_mal_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           contact_name: string
@@ -94,6 +138,7 @@ export type Database = {
         Row: {
           agenda: string | null
           created_at: string
+          custom_data: Json | null
           decisions: string | null
           fund_balance: number | null
           id: string
@@ -103,6 +148,7 @@ export type Database = {
         Insert: {
           agenda?: string | null
           created_at?: string
+          custom_data?: Json | null
           decisions?: string | null
           fund_balance?: number | null
           id?: string
@@ -112,6 +158,7 @@ export type Database = {
         Update: {
           agenda?: string | null
           created_at?: string
+          custom_data?: Json | null
           decisions?: string | null
           fund_balance?: number | null
           id?: string
@@ -121,6 +168,53 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "internal_mashwara_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mashwara_minutes: {
+        Row: {
+          assigned_to: string | null
+          created_at: string
+          created_by: string
+          decision: string | null
+          id: string
+          meeting_date: string
+          status: string
+          topic: string
+          unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by: string
+          decision?: string | null
+          id?: string
+          meeting_date?: string
+          status?: string
+          topic: string
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          created_at?: string
+          created_by?: string
+          decision?: string | null
+          id?: string
+          meeting_date?: string
+          status?: string
+          topic?: string
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mashwara_minutes_unit_id_fkey"
             columns: ["unit_id"]
             isOneToOne: false
             referencedRelation: "units"
@@ -281,9 +375,45 @@ export type Database = {
           },
         ]
       }
+      sensitive_notes: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          note_content: string | null
+          unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          note_content?: string | null
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          note_content?: string | null
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sensitive_notes_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: true
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       units: {
         Row: {
           created_at: string
+          custom_fields: Json | null
           description: string | null
           id: string
           level: Database["public"]["Enums"]["unit_level"]
@@ -293,6 +423,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          custom_fields?: Json | null
           description?: string | null
           id?: string
           level: Database["public"]["Enums"]["unit_level"]
@@ -302,6 +433,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          custom_fields?: Json | null
           description?: string | null
           id?: string
           level?: Database["public"]["Enums"]["unit_level"]
