@@ -8,41 +8,36 @@ interface DataPageCardProps {
   accessLevel: string;
   onClick?: () => void;
   delay?: number;
+  variant?: "light" | "dark";
 }
 
 const pageConfig = {
   public: {
     icon: Eye,
-    gradient: "from-level-global/20 to-level-country/20",
-    borderColor: "border-level-global/30 hover:border-level-global",
-    iconBg: "bg-level-global/10 text-level-global",
+    iconBg: "bg-amber-500/10 text-amber-500",
   },
   activities: {
     icon: Users,
-    gradient: "from-level-district/20 to-level-upazila/20",
-    borderColor: "border-level-district/30 hover:border-level-district",
-    iconBg: "bg-level-district/10 text-level-district",
+    iconBg: "bg-sky-500/10 text-sky-600",
   },
   mashwara: {
     icon: Shield,
-    gradient: "from-level-unit/20 to-accent/20",
-    borderColor: "border-level-unit/30 hover:border-level-unit",
-    iconBg: "bg-level-unit/10 text-level-unit",
+    iconBg: "bg-gray-800/10 text-gray-800",
   },
 };
 
-export function DataPageCard({ page, title, description, accessLevel, onClick, delay = 0 }: DataPageCardProps) {
+export function DataPageCard({ page, title, description, accessLevel, onClick, delay = 0, variant = "light" }: DataPageCardProps) {
   const config = pageConfig[page];
   const Icon = config.icon;
+  const isDark = variant === "dark";
 
   return (
     <button
       onClick={onClick}
       className={cn(
-        "group relative overflow-hidden rounded-2xl p-6 text-left transition-all duration-300",
-        "bg-gradient-to-br", config.gradient,
-        "border-2", config.borderColor,
-        "hover:shadow-card hover:-translate-y-1",
+        "group relative overflow-hidden rounded-xl p-6 text-left transition-all duration-300",
+        "hover:-translate-y-1",
+        isDark ? "card-dark" : "card-white hover:shadow-card",
         "animate-fade-up opacity-0"
       )}
       style={{ animationDelay: `${delay}ms`, animationFillMode: "forwards" }}
@@ -53,27 +48,35 @@ export function DataPageCard({ page, title, description, accessLevel, onClick, d
       <div className="relative z-10">
         <div className={cn(
           "inline-flex items-center justify-center w-12 h-12 rounded-xl mb-4",
-          config.iconBg
+          isDark ? "bg-white/10 text-white" : config.iconBg
         )}>
           <Icon className="w-6 h-6" />
         </div>
 
-        <h3 className="font-display text-xl font-semibold text-foreground mb-2">
+        <h3 className={cn(
+          "text-xl font-bold mb-2",
+          isDark ? "text-white" : "text-foreground"
+        )}>
           {title}
         </h3>
         
-        <p className="text-muted-foreground text-sm mb-4 line-clamp-2">
+        <p className={cn(
+          "text-sm mb-4 line-clamp-2",
+          isDark ? "text-white/70" : "text-muted-foreground"
+        )}>
           {description}
         </p>
 
         <div className="flex items-center gap-2 text-xs">
-          <LockKeyhole className="w-3.5 h-3.5 text-muted-foreground" />
-          <span className="text-muted-foreground">{accessLevel}</span>
+          <LockKeyhole className={cn(
+            "w-3.5 h-3.5",
+            isDark ? "text-white/50" : "text-muted-foreground"
+          )} />
+          <span className={isDark ? "text-white/50" : "text-muted-foreground"}>
+            {accessLevel}
+          </span>
         </div>
       </div>
-
-      {/* Hover glow effect */}
-      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-t from-background/50 to-transparent" />
     </button>
   );
 }

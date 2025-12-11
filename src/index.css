@@ -1,137 +1,129 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* TablighManager Design System - Islamic Community Management */
+/* TablighManager Design System - Sky Blue & Golden Theme */
 
 @layer base {
   :root {
-    /* Warm cream/off-white background */
-    --background: 40 33% 98%;
-    --foreground: 160 30% 12%;
+    /* Sky Blue Background - converted to HSL */
+    --background: 197 71% 73%;
+    --background-end: 187 52% 77%;
+    --foreground: 0 0% 10%;
 
-    /* Card surfaces with subtle warmth */
-    --card: 40 25% 97%;
-    --card-foreground: 160 30% 12%;
+    /* White cards with monochrome theme */
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 10%;
 
-    --popover: 40 25% 97%;
-    --popover-foreground: 160 30% 12%;
+    /* Dark highlight card */
+    --card-dark: 0 0% 15%;
+    --card-dark-foreground: 0 0% 100%;
 
-    /* Deep teal/emerald primary */
-    --primary: 165 60% 28%;
-    --primary-foreground: 40 33% 98%;
-    --primary-glow: 165 60% 45%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 10%;
 
-    /* Soft sage secondary */
-    --secondary: 160 20% 92%;
-    --secondary-foreground: 160 30% 20%;
+    /* Golden primary - for buttons */
+    --primary: 51 100% 50%;
+    --primary-foreground: 30 50% 15%;
+    --primary-light: 54 100% 91%;
+
+    /* Soft secondary */
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 20%;
 
     /* Muted tones */
-    --muted: 40 15% 93%;
-    --muted-foreground: 160 15% 45%;
+    --muted: 0 0% 92%;
+    --muted-foreground: 0 0% 45%;
 
-    /* Gold accent for hierarchy */
-    --accent: 38 80% 55%;
-    --accent-foreground: 160 30% 12%;
+    /* Accent - Golden */
+    --accent: 43 96% 56%;
+    --accent-foreground: 30 50% 15%;
 
     --destructive: 0 72% 51%;
-    --destructive-foreground: 40 33% 98%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 160 15% 85%;
-    --input: 160 15% 88%;
-    --ring: 165 60% 28%;
+    --border: 0 0% 88%;
+    --input: 0 0% 90%;
+    --ring: 51 100% 50%;
 
     --radius: 0.75rem;
 
-    /* Hierarchy level colors */
-    --level-global: 165 60% 28%;
-    --level-country: 160 55% 35%;
-    --level-division: 155 50% 40%;
-    --level-district: 150 45% 45%;
-    --level-upazila: 145 40% 50%;
-    --level-union: 140 35% 55%;
-    --level-village: 135 30% 60%;
-    --level-unit: 38 80% 55%;
-
-    /* Gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(165 60% 28%), hsl(160 55% 35%));
-    --gradient-gold: linear-gradient(135deg, hsl(38 80% 55%), hsl(45 85% 60%));
-    --gradient-hero: linear-gradient(180deg, hsl(40 33% 98%) 0%, hsl(160 20% 95%) 100%);
+    /* Hierarchy level colors - adjusted for new theme */
+    --level-global: 51 100% 50%;
+    --level-country: 43 96% 56%;
+    --level-division: 197 71% 50%;
+    --level-district: 197 60% 45%;
+    --level-upazila: 197 50% 40%;
+    --level-union: 197 40% 35%;
+    --level-village: 0 0% 40%;
+    --level-unit: 0 0% 25%;
 
     /* Shadows */
-    --shadow-soft: 0 4px 20px -4px hsl(160 30% 12% / 0.08);
-    --shadow-card: 0 8px 30px -8px hsl(160 30% 12% / 0.12);
-    --shadow-glow: 0 0 40px hsl(165 60% 45% / 0.2);
+    --shadow-soft: 0 4px 20px -4px rgba(0, 0, 0, 0.1);
+    --shadow-card: 0 8px 30px -8px rgba(0, 0, 0, 0.15);
+    --shadow-glow: 0 4px 20px rgba(255, 215, 0, 0.3);
+    --shadow-dark: 0 8px 30px -8px rgba(0, 0, 0, 0.4);
 
     /* Sidebar */
-    --sidebar-background: 40 25% 97%;
-    --sidebar-foreground: 160 30% 20%;
-    --sidebar-primary: 165 60% 28%;
-    --sidebar-primary-foreground: 40 33% 98%;
-    --sidebar-accent: 160 20% 92%;
-    --sidebar-accent-foreground: 160 30% 20%;
-    --sidebar-border: 160 15% 88%;
-    --sidebar-ring: 165 60% 45%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 0 0% 20%;
+    --sidebar-primary: 51 100% 50%;
+    --sidebar-primary-foreground: 30 50% 15%;
+    --sidebar-accent: 0 0% 96%;
+    --sidebar-accent-foreground: 0 0% 20%;
+    --sidebar-border: 0 0% 90%;
+    --sidebar-ring: 51 100% 50%;
   }
 
   .dark {
-    --background: 160 25% 8%;
-    --foreground: 40 25% 95%;
+    --background: 220 20% 10%;
+    --background-end: 220 25% 15%;
+    --foreground: 0 0% 95%;
 
-    --card: 160 20% 12%;
-    --card-foreground: 40 25% 95%;
+    --card: 220 20% 15%;
+    --card-foreground: 0 0% 95%;
 
-    --popover: 160 20% 12%;
-    --popover-foreground: 40 25% 95%;
+    --card-dark: 0 0% 8%;
+    --card-dark-foreground: 0 0% 100%;
 
-    --primary: 165 55% 45%;
-    --primary-foreground: 160 25% 8%;
-    --primary-glow: 165 60% 55%;
+    --popover: 220 20% 15%;
+    --popover-foreground: 0 0% 95%;
 
-    --secondary: 160 20% 18%;
-    --secondary-foreground: 40 25% 90%;
+    --primary: 51 100% 50%;
+    --primary-foreground: 30 50% 10%;
+    --primary-light: 54 80% 70%;
 
-    --muted: 160 15% 20%;
-    --muted-foreground: 40 15% 60%;
+    --secondary: 220 15% 22%;
+    --secondary-foreground: 0 0% 90%;
 
-    --accent: 38 75% 50%;
-    --accent-foreground: 160 25% 8%;
+    --muted: 220 15% 25%;
+    --muted-foreground: 0 0% 60%;
+
+    --accent: 43 96% 56%;
+    --accent-foreground: 30 50% 10%;
 
     --destructive: 0 65% 45%;
-    --destructive-foreground: 40 25% 95%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 160 15% 22%;
-    --input: 160 15% 22%;
-    --ring: 165 55% 45%;
+    --border: 220 15% 25%;
+    --input: 220 15% 25%;
+    --ring: 51 100% 50%;
 
-    /* Dark mode hierarchy colors */
-    --level-global: 165 55% 45%;
-    --level-country: 160 50% 48%;
-    --level-division: 155 45% 50%;
-    --level-district: 150 40% 52%;
-    --level-upazila: 145 35% 55%;
-    --level-union: 140 30% 58%;
-    --level-village: 135 25% 60%;
-    --level-unit: 38 75% 50%;
+    --shadow-soft: 0 4px 20px -4px rgba(0, 0, 0, 0.4);
+    --shadow-card: 0 8px 30px -8px rgba(0, 0, 0, 0.5);
+    --shadow-glow: 0 4px 20px rgba(255, 215, 0, 0.2);
+    --shadow-dark: 0 8px 30px -8px rgba(0, 0, 0, 0.6);
 
-    --gradient-primary: linear-gradient(135deg, hsl(165 55% 40%), hsl(160 50% 48%));
-    --gradient-gold: linear-gradient(135deg, hsl(38 75% 50%), hsl(45 80% 55%));
-    --gradient-hero: linear-gradient(180deg, hsl(160 25% 8%) 0%, hsl(160 20% 12%) 100%);
-
-    --shadow-soft: 0 4px 20px -4px hsl(0 0% 0% / 0.3);
-    --shadow-card: 0 8px 30px -8px hsl(0 0% 0% / 0.4);
-    --shadow-glow: 0 0 40px hsl(165 55% 45% / 0.15);
-
-    --sidebar-background: 160 20% 10%;
-    --sidebar-foreground: 40 25% 90%;
-    --sidebar-primary: 165 55% 45%;
-    --sidebar-primary-foreground: 160 25% 8%;
-    --sidebar-accent: 160 20% 18%;
-    --sidebar-accent-foreground: 40 25% 90%;
-    --sidebar-border: 160 15% 20%;
-    --sidebar-ring: 165 55% 50%;
+    --sidebar-background: 220 20% 12%;
+    --sidebar-foreground: 0 0% 90%;
+    --sidebar-primary: 51 100% 50%;
+    --sidebar-primary-foreground: 30 50% 10%;
+    --sidebar-accent: 220 15% 20%;
+    --sidebar-accent-foreground: 0 0% 90%;
+    --sidebar-border: 220 15% 22%;
+    --sidebar-ring: 51 100% 55%;
   }
 }
 
@@ -141,45 +133,78 @@
   }
 
   body {
-    @apply bg-background text-foreground font-body antialiased;
+    @apply text-foreground font-body antialiased;
+    background: linear-gradient(to bottom, hsl(var(--background)), hsl(var(--background-end)));
+    min-height: 100vh;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-display;
+    @apply font-bold;
   }
 }
 
 @layer components {
-  .geometric-pattern {
-    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0L60 30L30 60L0 30z' fill='none' stroke='%23168a6e' stroke-width='0.5' opacity='0.1'/%3E%3C/svg%3E");
+  /* White card with soft shadow */
+  .card-white {
+    @apply bg-card text-card-foreground rounded-xl shadow-card;
   }
 
-  .hierarchy-line {
+  /* Dark highlight card */
+  .card-dark {
+    background: hsl(var(--card-dark));
+    color: hsl(var(--card-dark-foreground));
+    @apply rounded-xl shadow-dark;
+  }
+
+  /* Golden glossy button effect */
+  .btn-golden {
+    background: linear-gradient(135deg, #FFD700 0%, #FFC107 50%, #FFFDD0 100%);
+    color: #3D2914;
     position: relative;
+    overflow: hidden;
+    font-weight: 600;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+    @apply rounded-xl shadow-glow transition-all duration-300;
   }
 
-  .hierarchy-line::before {
+  .btn-golden::before {
     content: '';
     position: absolute;
-    left: 1.25rem;
     top: 0;
-    bottom: 0;
-    width: 2px;
-    background: linear-gradient(180deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
-    opacity: 0.3;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.4),
+      transparent
+    );
+    transition: left 0.5s ease;
+  }
+
+  .btn-golden:hover::before {
+    left: 100%;
+  }
+
+  .btn-golden:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 25px rgba(255, 215, 0, 0.5);
+  }
+
+  .btn-golden:active {
+    transform: scale(0.98);
+  }
+
+  /* Geometric pattern overlay */
+  .geometric-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0L60 30L30 60L0 30z' fill='none' stroke='%23ffffff' stroke-width='0.5' opacity='0.15'/%3E%3C/svg%3E");
   }
 }
 
 @layer utilities {
-  .text-gradient-primary {
-    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-glow)));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
   .text-gradient-gold {
-    background: linear-gradient(135deg, hsl(var(--accent)), hsl(45 85% 60%));
+    background: linear-gradient(135deg, #FFD700, #FFC107);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -197,11 +222,19 @@
     animation: scaleIn 0.3s ease-out forwards;
   }
 
+  .animate-shine {
+    animation: shine 2s ease-in-out infinite;
+  }
+
   .animation-delay-100 { animation-delay: 100ms; }
   .animation-delay-200 { animation-delay: 200ms; }
   .animation-delay-300 { animation-delay: 300ms; }
   .animation-delay-400 { animation-delay: 400ms; }
   .animation-delay-500 { animation-delay: 500ms; }
+
+  .hover-scale {
+    @apply transition-transform duration-200 hover:scale-105;
+  }
 }
 
 @keyframes fadeUp {
@@ -228,5 +261,14 @@
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes shine {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.8;
   }
 }

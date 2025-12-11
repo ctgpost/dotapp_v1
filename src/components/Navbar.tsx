@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Menu, X, LogIn, LayoutDashboard, Settings } from "lucide-react";
+import { Menu, X, LogIn, LayoutDashboard } from "lucide-react";
 import { useState } from "react";
 
 export function Navbar() {
@@ -15,15 +15,15 @@ export function Navbar() {
   ];
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border/50">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-card/90 backdrop-blur-lg border-b border-border/50 shadow-soft">
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-display font-bold text-lg">T</span>
+            <div className="w-9 h-9 rounded-xl btn-golden flex items-center justify-center">
+              <span className="font-bold text-lg">T</span>
             </div>
-            <span className="font-display font-semibold text-xl text-foreground">
+            <span className="font-bold text-xl text-foreground">
               TablighManager
             </span>
           </Link>
@@ -35,9 +35,9 @@ export function Navbar() {
                 key={link.href}
                 to={link.href}
                 className={cn(
-                  "px-4 py-2 rounded-lg text-sm font-medium transition-colors",
+                  "px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200",
                   location.pathname === link.href
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-amber-500/10 text-amber-600"
                     : "text-muted-foreground hover:text-foreground hover:bg-secondary"
                 )}
               >
@@ -49,13 +49,13 @@ export function Navbar() {
           {/* Desktop Actions */}
           <div className="hidden md:flex items-center gap-2">
             <Link to="/auth">
-              <Button variant="ghost" size="sm" className="gap-2">
+              <Button variant="outline" size="sm" className="gap-2">
                 <LogIn className="w-4 h-4" />
                 Sign In
               </Button>
             </Link>
             <Link to="/dashboard">
-              <Button variant="hero" size="sm" className="gap-2">
+              <Button variant="golden" size="sm" className="gap-2">
                 <LayoutDashboard className="w-4 h-4" />
                 Dashboard
               </Button>
@@ -65,7 +65,7 @@ export function Navbar() {
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="md:hidden p-2 rounded-lg hover:bg-secondary transition-colors"
+            className="md:hidden p-2 rounded-xl hover:bg-secondary transition-colors"
           >
             {isMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -81,9 +81,9 @@ export function Navbar() {
                   to={link.href}
                   onClick={() => setIsMenuOpen(false)}
                   className={cn(
-                    "px-4 py-3 rounded-lg text-sm font-medium transition-colors",
+                    "px-4 py-3 rounded-xl text-sm font-semibold transition-colors",
                     location.pathname === link.href
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-amber-500/10 text-amber-600"
                       : "text-muted-foreground hover:text-foreground hover:bg-secondary"
                   )}
                 >
@@ -98,7 +98,7 @@ export function Navbar() {
                   </Button>
                 </Link>
                 <Link to="/dashboard" className="flex-1" onClick={() => setIsMenuOpen(false)}>
-                  <Button variant="hero" className="w-full gap-2">
+                  <Button variant="golden" className="w-full gap-2">
                     <LayoutDashboard className="w-4 h-4" />
                     Dashboard
                   </Button>
