@@ -1,0 +1,304 @@
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { 
+  History, Search, AlertTriangle, Info, MessageCircle, 
+  Loader2, Check, Clock, RefreshCw, ChevronDown, ChevronUp
+} from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+
+interface Directive {
+  id: string;
+  directive_type: string;
+  title: string;
+  message: string | null;
+  is_read: boolean;
+  created_at: string;
+  target_user_id: string | null;
+  target_unit_id: string | null;
+  target_user?: {
+    full_name: string | null;
+  } | null;
+  target_unit?: {
+    name: string;
+  } | null;
+}
+
+export function DirectiveHistory() {
+  const { user } = useAuth();
+  const [directives, setDirectives] = useState<Directive[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      fetchDirectives();
+      
+      // Subscribe to new directives
+      const channel = supabase
+        .channel("directive-history")
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "admin_directives",
+            filter: `sender_user_id=eq.${user.id}`,
+          },
+          (payload) => {
+            fetchDirectives(); // Refetch to get joined data
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "admin_directives",
+          },
+          (payload) => {
+            setDirectives(prev => 
+              prev.map(d => d.id === payload.new.id 
+                ? { ...d, is_read: (payload.new as any).is_read }
+                : d
+              )
+            );
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    }
+  }, [user]);
+
+  const fetchDirectives = async () => {
+    if (!user) return;
+    
+    setIsLoading(true);
+    
+    // Fetch directives sent by this user
+    const { data: directivesData, error } = await supabase
+      .from("admin_directives")
+      .select("*")
+      .eq("sender_user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (error) {
+      console.error("Error fetching directives:", error);
+      setIsLoading(false);
+      return;
+    }
+
+    if (directivesData) {
+      // Get unique user and unit IDs
+      const userIds = [...new Set(directivesData.filter(d => d.target_user_id).map(d => d.target_user_id))];
+      const unitIds = [...new Set(directivesData.filter(d => d.target_unit_id).map(d => d.target_unit_id))];
+
+      // Fetch profiles and units
+      const [profilesResult, unitsResult] = await Promise.all([
+        userIds.length > 0 
+          ? supabase.from("profiles").select("user_id, full_name").in("user_id", userIds)
+          : { data: [] },
+        unitIds.length > 0
+          ? supabase.from("units").select("id, name").in("id", unitIds)
+          : { data: [] }
+      ]);
+
+      const profiles = profilesResult.data || [];
+      const units = unitsResult.data || [];
+
+      // Combine data
+      const combined = directivesData.map(d => ({
+        ...d,
+        target_user: profiles.find(p => p.user_id === d.target_user_id) || null,
+        target_unit: units.find(u => u.id === d.target_unit_id) || null,
+      }));
+
+      setDirectives(combined);
+    }
+    
+    setIsLoading(false);
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case "warning":
+        return <AlertTriangle className="w-4 h-4 text-red-500" />;
+      case "instruction":
+        return <MessageCircle className="w-4 h-4 text-green-500" />;
+      default:
+        return <Info className="w-4 h-4 text-blue-500" />;
+    }
+  };
+
+  const getTypeBadge = (type: string) => {
+    switch (type) {
+      case "warning":
+        return <Badge variant="destructive">সতর্কতা</Badge>;
+      case "instruction":
+        return <Badge className="bg-green-500 hover:bg-green-600">নির্দেশনা</Badge>;
+      default:
+        return <Badge variant="secondary">ঘোষণা</Badge>;
+    }
+  };
+
+  const filteredDirectives = directives.filter(d => {
+    const search = searchTerm.toLowerCase();
+    return (
+      d.title.toLowerCase().includes(search) ||
+      (d.message?.toLowerCase().includes(search) || false) ||
+      (d.target_user?.full_name?.toLowerCase().includes(search) || false) ||
+      (d.target_unit?.name?.toLowerCase().includes(search) || false)
+    );
+  });
+
+  // Group directives by date
+  const groupedByDate = filteredDirectives.reduce((acc, directive) => {
+    const date = new Date(directive.created_at).toLocaleDateString('bn-BD');
+    if (!acc[date]) {
+      acc[date] = [];
+    }
+    acc[date].push(directive);
+    return acc;
+  }, {} as Record<string, Directive[]>);
+
+  const readCount = directives.filter(d => d.is_read).length;
+  const unreadCount = directives.length - readCount;
+
+  return (
+    <Card className="card-white">
+      <CardHeader>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <CardTitle className="flex items-center gap-2">
+            <History className="w-5 h-5 text-amber-500" />
+            ডিরেক্টিভ হিস্ট্রি
+          </CardTitle>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={fetchDirectives}
+            className="gap-2"
+          >
+            <RefreshCw className="w-4 h-4" />
+            রিফ্রেশ
+          </Button>
+        </div>
+        
+        {/* Stats */}
+        <div className="flex items-center gap-4 mt-2 text-sm">
+          <span className="flex items-center gap-1">
+            <Check className="w-4 h-4 text-green-500" />
+            পড়া হয়েছে: {readCount}
+          </span>
+          <span className="flex items-center gap-1">
+            <Clock className="w-4 h-4 text-amber-500" />
+            অপঠিত: {unreadCount}
+          </span>
+        </div>
+        
+        {/* Search */}
+        <div className="relative mt-3">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="টাইটেল, মেসেজ বা প্রাপক দিয়ে খুঁজুন..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+      </CardHeader>
+      
+      <CardContent>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
+          </div>
+        ) : directives.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <History className="w-10 h-10 mx-auto mb-2 opacity-30" />
+            <p>কোনো ডিরেক্টিভ পাঠানো হয়নি</p>
+          </div>
+        ) : (
+          <div className="space-y-6 max-h-[500px] overflow-y-auto">
+            {Object.entries(groupedByDate).map(([date, dateDirectives]) => (
+              <div key={date}>
+                <h4 className="text-sm font-semibold text-muted-foreground mb-3 sticky top-0 bg-card py-1">
+                  {date}
+                </h4>
+                <div className="space-y-3">
+                  {dateDirectives.map((directive) => (
+                    <div
+                      key={directive.id}
+                      className="border rounded-lg overflow-hidden"
+                    >
+                      <div 
+                        className="p-4 cursor-pointer hover:bg-secondary/50 transition-colors"
+                        onClick={() => setExpandedId(expandedId === directive.id ? null : directive.id)}
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-3 flex-1">
+                            {getTypeIcon(directive.directive_type)}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h4 className="font-semibold text-foreground">{directive.title}</h4>
+                                {getTypeBadge(directive.directive_type)}
+                                {directive.is_read && (
+                                  <span className="flex items-center gap-1 text-xs text-green-600">
+                                    <Check className="w-3 h-3" />
+                                    পড়া হয়েছে
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-sm text-muted-foreground mt-1">
+                                প্রাপক: {directive.target_user?.full_name || directive.target_unit?.name || "সবাই"}
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {formatDistanceToNow(new Date(directive.created_at), { addSuffix: true })}
+                              </p>
+                            </div>
+                          </div>
+                          <Button variant="ghost" size="icon" className="flex-shrink-0">
+                            {expandedId === directive.id ? (
+                              <ChevronUp className="w-4 h-4" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                      
+                      {/* Expanded content */}
+                      {expandedId === directive.id && directive.message && (
+                        <div className="px-4 pb-4 pt-0 border-t bg-secondary/20">
+                          <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                            {directive.message}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

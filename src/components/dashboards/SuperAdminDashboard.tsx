@@ -14,6 +14,7 @@ import { StatsChart } from "@/components/StatsChart";
 import { UnitManagement } from "@/components/UnitManagement";
 import { AdminManagement } from "@/components/AdminManagement";
 import { SuperAdminCommunication } from "@/components/SuperAdminCommunication";
+import { DirectiveHistory } from "@/components/DirectiveHistory";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -584,6 +585,11 @@ export function SuperAdminDashboard() {
                   </CardContent>
                 </Card>
               </div>
+            </div>
+            
+            {/* Directive History */}
+            <div className="mt-6">
+              <DirectiveHistory />
             </div>
           </TabsContent>
 
