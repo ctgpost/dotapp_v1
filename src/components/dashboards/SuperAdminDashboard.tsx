@@ -13,6 +13,7 @@ import { CommunicationPanel } from "@/components/CommunicationPanel";
 import { StatsChart } from "@/components/StatsChart";
 import { UnitManagement } from "@/components/UnitManagement";
 import { AdminManagement } from "@/components/AdminManagement";
+import { SuperAdminCommunication } from "@/components/SuperAdminCommunication";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { ChatPanel } from "@/components/ChatPanel";
 import {
   Crown, Users, Building, Send, MessageCircle, Eye, FileText, Shield,
-  AlertTriangle, Info, Loader2, Phone, Search, Plus, ArrowLeft, Settings, UserCog
+  AlertTriangle, Info, Loader2, Phone, Search, Plus, ArrowLeft, Settings, UserCog, MessageSquare
 } from "lucide-react";
 
 interface UnitAdmin {
@@ -56,7 +57,7 @@ interface Unit {
 
 type TabType = "public" | "activities" | "mashwara";
 type FormType = "none" | "public" | "activities" | "mashwara";
-type ViewMode = "admin-panel" | "admin-management" | "unit-management" | "my-unit";
+type ViewMode = "admin-panel" | "admin-management" | "communication" | "unit-management" | "my-unit";
 
 export function SuperAdminDashboard() {
   const { user, roles, profile } = useAuth();
@@ -351,7 +352,7 @@ export function SuperAdminDashboard() {
 
         {/* View Mode Tabs */}
         <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as ViewMode)} className="mb-6">
-          <TabsList className="grid w-full max-w-3xl grid-cols-4">
+          <TabsList className="grid w-full max-w-4xl grid-cols-5">
             <TabsTrigger value="admin-panel" className="gap-2">
               <Users className="w-4 h-4" />
               <span className="hidden sm:inline">Admin Panel</span>
@@ -359,6 +360,10 @@ export function SuperAdminDashboard() {
             <TabsTrigger value="admin-management" className="gap-2">
               <UserCog className="w-4 h-4" />
               <span className="hidden sm:inline">Admin Manage</span>
+            </TabsTrigger>
+            <TabsTrigger value="communication" className="gap-2">
+              <MessageSquare className="w-4 h-4" />
+              <span className="hidden sm:inline">যোগাযোগ</span>
             </TabsTrigger>
             <TabsTrigger value="unit-management" className="gap-2">
               <Settings className="w-4 h-4" />
@@ -585,6 +590,17 @@ export function SuperAdminDashboard() {
           {/* Admin Management View */}
           <TabsContent value="admin-management" className="mt-6">
             <AdminManagement />
+          </TabsContent>
+
+          {/* Communication View */}
+          <TabsContent value="communication" className="mt-6">
+            <div className="grid lg:grid-cols-2 gap-6">
+              {/* Admin Communication */}
+              <SuperAdminCommunication />
+              
+              {/* Personal Contacts */}
+              <CommunicationPanel />
+            </div>
           </TabsContent>
 
           {/* Unit Management View */}
