@@ -458,16 +458,16 @@ export function SuperAdminDashboard() {
 
               {/* Send Directive Panel */}
               <div className="space-y-4">
-                <Card className="card-dark">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-white">
-                      <Send className="w-5 h-5" />
-                      Send Directive
+                <Card className="border-2 border-amber-200 dark:border-amber-800 bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/50 dark:to-background">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-foreground">
+                      <Send className="w-5 h-5 text-amber-600" />
+                      ডিরেক্টিভ পাঠান
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <Select value={directiveType} onValueChange={setDirectiveType}>
-                      <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                      <SelectTrigger className="bg-background border-input">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="bg-background z-50">
@@ -493,20 +493,20 @@ export function SuperAdminDashboard() {
                     </Select>
 
                     <Select value={targetType} onValueChange={setTargetType}>
-                      <SelectTrigger className="bg-white/10 border-white/20 text-white">
+                      <SelectTrigger className="bg-background border-input">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="bg-background z-50">
-                        <SelectItem value="all">All Admins & Moderators</SelectItem>
-                        <SelectItem value="unit">Specific Unit</SelectItem>
-                        <SelectItem value="user">Specific User</SelectItem>
+                        <SelectItem value="all">সকল অ্যাডমিন ও মডারেটর</SelectItem>
+                        <SelectItem value="unit">নির্দিষ্ট ইউনিট</SelectItem>
+                        <SelectItem value="user">নির্দিষ্ট ইউজার</SelectItem>
                       </SelectContent>
                     </Select>
 
                     {targetType === "unit" && (
                       <Select value={selectedUnit} onValueChange={setSelectedUnit}>
-                        <SelectTrigger className="bg-white/10 border-white/20 text-white">
-                          <SelectValue placeholder="Select unit" />
+                        <SelectTrigger className="bg-background border-input">
+                          <SelectValue placeholder="ইউনিট নির্বাচন করুন" />
                         </SelectTrigger>
                         <SelectContent className="bg-background z-50">
                           {units.map((unit) => (
@@ -520,8 +520,8 @@ export function SuperAdminDashboard() {
 
                     {targetType === "user" && (
                       <Select value={selectedUser} onValueChange={setSelectedUser}>
-                        <SelectTrigger className="bg-white/10 border-white/20 text-white">
-                          <SelectValue placeholder="Select user" />
+                        <SelectTrigger className="bg-background border-input">
+                          <SelectValue placeholder="ইউজার নির্বাচন করুন" />
                         </SelectTrigger>
                         <SelectContent className="bg-background z-50">
                           {admins.map((admin) => (
@@ -534,18 +534,18 @@ export function SuperAdminDashboard() {
                     )}
 
                     <Input
-                      placeholder="Directive title"
+                      placeholder="ডিরেক্টিভ টাইটেল"
                       value={directiveTitle}
                       onChange={(e) => setDirectiveTitle(e.target.value)}
-                      className="bg-white/10 border-white/20 text-white placeholder:text-white/50"
+                      className="bg-background border-input"
                     />
 
                     <Textarea
-                      placeholder="Enter your message..."
+                      placeholder="আপনার মেসেজ লিখুন..."
                       value={directiveMessage}
                       onChange={(e) => setDirectiveMessage(e.target.value)}
                       rows={4}
-                      className="bg-white/10 border-white/20 text-white placeholder:text-white/50"
+                      className="bg-background border-input"
                     />
 
                     <Button
