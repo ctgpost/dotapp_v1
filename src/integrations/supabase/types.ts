@@ -271,31 +271,46 @@ export type Database = {
           audio_duration: number | null
           audio_url: string | null
           created_at: string
+          file_name: string | null
+          file_type: string | null
+          file_url: string | null
           id: string
+          is_edited: boolean | null
           is_read: boolean
           message_text: string
           receiver_id: string
           sender_id: string
+          updated_at: string | null
         }
         Insert: {
           audio_duration?: number | null
           audio_url?: string | null
           created_at?: string
+          file_name?: string | null
+          file_type?: string | null
+          file_url?: string | null
           id?: string
+          is_edited?: boolean | null
           is_read?: boolean
           message_text: string
           receiver_id: string
           sender_id: string
+          updated_at?: string | null
         }
         Update: {
           audio_duration?: number | null
           audio_url?: string | null
           created_at?: string
+          file_name?: string | null
+          file_type?: string | null
+          file_url?: string | null
           id?: string
+          is_edited?: boolean | null
           is_read?: boolean
           message_text?: string
           receiver_id?: string
           sender_id?: string
+          updated_at?: string | null
         }
         Relationships: []
       }
