@@ -131,7 +131,7 @@ export function AppSidebar() {
                 key={item.href}
                 to={item.href}
                 className={cn(
-                  "flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all duration-200",
+                  "flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all duration-200",
                   isActive && "nav-active-mobile"
                 )}
               >
@@ -142,6 +142,19 @@ export function AppSidebar() {
               </Link>
             );
           })}
+          
+          {/* Mobile Logout Button */}
+          {user && (
+            <button
+              onClick={signOut}
+              className="flex flex-col items-center gap-1 py-2 px-3 rounded-xl transition-all duration-200"
+            >
+              <LogOut className="w-5 h-5 text-muted-foreground" />
+              <span className="text-xs font-medium text-muted-foreground">
+                Logout
+              </span>
+            </button>
+          )}
         </div>
       </nav>
     </>

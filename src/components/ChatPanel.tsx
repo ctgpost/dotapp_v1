@@ -9,7 +9,7 @@ import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
   MessageSquare, ArrowLeft, Mic, Check, CheckCheck,
-  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText
+  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RealtimeChannel } from "@supabase/supabase-js";
@@ -64,6 +64,9 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const [editText, setEditText] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
+  const [forwardContacts, setForwardContacts] = useState<Contact[]>([]);
+  const [selectedForwardContacts, setSelectedForwardContacts] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -365,6 +368,105 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     setEditText(msg.message_text);
   };
 
+  const openForwardDialog = async (msg: Message) => {
+    setForwardingMessage(msg);
+    setSelectedForwardContacts([]);
+    
+    // Fetch contacts for forwarding
+    const { data } = await supabase
+      .from("contacts")
+      .select("*")
+      .eq("owner_user_id", user?.id);
+    
+    // Also fetch admins for forwarding
+    const { data: adminsData } = await supabase
+      .from("user_roles")
+      .select(`
+        user_id,
+        role,
+        unit:units!user_roles_unit_id_fkey(name)
+      `)
+      .in("role", ["amir", "shura"]);
+
+    const { data: profilesData } = await supabase
+      .from("profiles")
+      .select("user_id, full_name, phone");
+
+    const adminContacts: Contact[] = (adminsData || [])
+      .filter((a: any) => a.user_id !== user?.id && a.user_id !== receiverId)
+      .map((a: any) => {
+        const profile = profilesData?.find(p => p.user_id === a.user_id);
+        return {
+          id: a.user_id,
+          contact_name: profile?.full_name || "Unknown",
+          contact_phone: profile?.phone || null,
+          contact_user_id: a.user_id,
+        };
+      });
+
+    const userContacts: Contact[] = (data || [])
+      .filter(c => c.contact_user_id !== receiverId)
+      .map(c => ({
+        id: c.id,
+        contact_name: c.contact_name,
+        contact_phone: c.contact_phone,
+        contact_user_id: c.contact_user_id,
+      }));
+
+    // Combine and remove duplicates
+    const allContacts = [...userContacts];
+    adminContacts.forEach(ac => {
+      if (!allContacts.find(c => c.contact_user_id === ac.contact_user_id)) {
+        allContacts.push(ac);
+      }
+    });
+
+    setForwardContacts(allContacts);
+  };
+
+  const handleForwardMessage = async () => {
+    if (!forwardingMessage || selectedForwardContacts.length === 0) return;
+
+    setIsSending(true);
+    
+    const forwardPromises = selectedForwardContacts.map(contactId => {
+      const contact = forwardContacts.find(c => c.id === contactId || c.contact_user_id === contactId);
+      const targetUserId = contact?.contact_user_id || contactId;
+      
+      return supabase.from("messages").insert({
+        sender_id: user?.id,
+        receiver_id: targetUserId,
+        message_text: `↪️ ফরওয়ার্ড: ${forwardingMessage.message_text}`,
+        audio_url: forwardingMessage.audio_url,
+        audio_duration: forwardingMessage.audio_duration,
+        file_url: forwardingMessage.file_url,
+        file_type: forwardingMessage.file_type,
+        file_name: forwardingMessage.file_name,
+      });
+    });
+
+    const results = await Promise.all(forwardPromises);
+    const hasError = results.some(r => r.error);
+
+    if (hasError) {
+      toast.error("কিছু মেসেজ ফরওয়ার্ড করতে ব্যর্থ");
+    } else {
+      toast.success(`${selectedForwardContacts.length} জনকে ফরওয়ার্ড করা হয়েছে`);
+    }
+
+    setForwardingMessage(null);
+    setSelectedForwardContacts([]);
+    setIsSending(false);
+  };
+
+  const toggleForwardContact = (contactId: string) => {
+    setSelectedForwardContacts(prev => 
+      prev.includes(contactId) 
+        ? prev.filter(id => id !== contactId)
+        : [...prev, contactId]
+    );
+  };
+
   const handleTyping = useCallback(async () => {
     if (!presenceChannelRef.current || !user) return;
 
@@ -546,6 +648,10 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                               এডিট করুন
                             </DropdownMenuItem>
                           )}
+                          <DropdownMenuItem onClick={() => openForwardDialog(msg)}>
+                            <Forward className="w-4 h-4 mr-2" />
+                            ফরওয়ার্ড করুন
+                          </DropdownMenuItem>
                           <DropdownMenuItem 
                             onClick={() => handleDeleteMessage(msg.id)}
                             className="text-red-600"
@@ -702,6 +808,73 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
               className="w-full h-auto max-h-[80vh] object-contain"
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Forward Message Dialog */}
+      <Dialog open={!!forwardingMessage} onOpenChange={() => setForwardingMessage(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Forward className="w-5 h-5" />
+              মেসেজ ফরওয়ার্ড করুন
+            </DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[300px] overflow-y-auto space-y-2">
+            {forwardContacts.length === 0 ? (
+              <p className="text-center text-muted-foreground py-4">
+                ফরওয়ার্ড করার জন্য কোনো কন্টাক্ট নেই
+              </p>
+            ) : (
+              forwardContacts.map((fc) => {
+                const contactId = fc.contact_user_id || fc.id;
+                const isSelected = selectedForwardContacts.includes(contactId);
+                
+                return (
+                  <div
+                    key={contactId}
+                    onClick={() => toggleForwardContact(contactId)}
+                    className={cn(
+                      "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors",
+                      isSelected 
+                        ? "bg-amber-100 dark:bg-amber-900/30 border border-amber-500" 
+                        : "bg-secondary/30 hover:bg-secondary/50"
+                    )}
+                  >
+                    <div className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center">
+                      <MessageSquare className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium">{fc.contact_name}</p>
+                      {fc.contact_phone && (
+                        <p className="text-xs text-muted-foreground">{fc.contact_phone}</p>
+                      )}
+                    </div>
+                    {isSelected && (
+                      <Check className="w-5 h-5 text-amber-600" />
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setForwardingMessage(null)}>
+              বাতিল
+            </Button>
+            <Button 
+              variant="golden" 
+              onClick={handleForwardMessage}
+              disabled={selectedForwardContacts.length === 0 || isSending}
+            >
+              {isSending ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Forward className="w-4 h-4 mr-2" />
+              )}
+              ফরওয়ার্ড ({selectedForwardContacts.length})
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
