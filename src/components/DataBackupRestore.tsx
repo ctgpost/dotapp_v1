@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { toast } from "sonner";
 import { 
   Download, Upload, Loader2, Database, MessageSquare, 
-  Users, FileText, Calendar, Shield, CheckCircle, AlertCircle
+  Shield, CheckCircle, Lock, Crown
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -22,6 +22,7 @@ interface BackupData {
   version: string;
   exportDate: string;
   userId: string;
+  isSuperAdminBackup?: boolean;
   data: {
     profile: any;
     contacts: any[];
@@ -35,16 +36,22 @@ interface BackupData {
     baytulMal: any[];
     sensitiveNotes: any[];
     adminDirectives: any[];
+    // Super Admin only
+    allProfiles?: any[];
+    allUnits?: any[];
+    allUserRoles?: any[];
   };
   metadata: {
     totalMessages: number;
     totalContacts: number;
     totalReports: number;
+    totalUsers?: number;
+    totalUnits?: number;
   };
 }
 
 export function DataBackupRestore() {
-  const { user } = useAuth();
+  const { user, roles } = useAuth();
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -53,11 +60,35 @@ export function DataBackupRestore() {
   const [pendingBackup, setPendingBackup] = useState<BackupData | null>(null);
   const [backupStats, setBackupStats] = useState<BackupData['metadata'] | null>(null);
 
+  // Check if user is Super Admin (Global Amir)
+  const isSuperAdmin = roles.some(r => {
+    return r.role === 'amir';
+  });
+
+  // Check if user is Admin (Amir/Shura)
+  const isAdmin = roles.some(r => r.role === 'amir' || r.role === 'shura');
+
+  // Mamur cannot use backup/restore
+  const isMamur = !isAdmin;
+
+  const checkIfGlobalAdmin = async () => {
+    if (!user) return false;
+    const { data } = await supabase
+      .from('user_roles')
+      .select('role, unit:units!user_roles_unit_id_fkey(level)')
+      .eq('user_id', user.id)
+      .eq('role', 'amir');
+    
+    return data?.some((r: any) => r.unit?.level === 'global') || false;
+  };
+
   const exportAllData = async () => {
     if (!user?.id) {
       toast.error("লগইন করুন");
       return;
     }
+
+    const isGlobalAdmin = await checkIfGlobalAdmin();
 
     setIsExporting(true);
     setExportProgress(0);
@@ -67,6 +98,7 @@ export function DataBackupRestore() {
         version: "1.0",
         exportDate: new Date().toISOString(),
         userId: user.id,
+        isSuperAdminBackup: isGlobalAdmin,
         data: {
           profile: null,
           contacts: [],
@@ -88,129 +120,182 @@ export function DataBackupRestore() {
         },
       };
 
-      // Fetch profile
-      setExportProgress(5);
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      backup.data.profile = profile;
+      if (isGlobalAdmin) {
+        // Super Admin: Export ALL data
+        setExportProgress(5);
+        const { data: allProfiles } = await supabase.from("profiles").select("*");
+        backup.data.allProfiles = allProfiles || [];
 
-      // Fetch contacts
-      setExportProgress(15);
-      const { data: contacts } = await supabase
-        .from("contacts")
-        .select("*")
-        .eq("owner_user_id", user.id);
-      backup.data.contacts = contacts || [];
-      backup.metadata.totalContacts = contacts?.length || 0;
+        setExportProgress(10);
+        const { data: allUnits } = await supabase.from("units").select("*");
+        backup.data.allUnits = allUnits || [];
 
-      // Fetch messages (sent and received)
-      setExportProgress(25);
-      const { data: messages } = await supabase
-        .from("messages")
-        .select("*")
-        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
-      backup.data.messages = messages || [];
-      backup.metadata.totalMessages = messages?.length || 0;
+        setExportProgress(15);
+        const { data: allUserRoles } = await supabase.from("user_roles").select("*");
+        backup.data.allUserRoles = allUserRoles || [];
 
-      // Fetch notifications
-      setExportProgress(35);
-      const { data: notifications } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("recipient_user_id", user.id);
-      backup.data.notifications = notifications || [];
+        setExportProgress(20);
+        const { data: allContacts } = await supabase.from("contacts").select("*");
+        backup.data.contacts = allContacts || [];
 
-      // Fetch user roles
-      setExportProgress(45);
-      const { data: userRoles } = await supabase
-        .from("user_roles")
-        .select("*")
-        .eq("user_id", user.id);
-      backup.data.userRoles = userRoles || [];
+        setExportProgress(30);
+        const { data: allMessages } = await supabase.from("messages").select("*");
+        backup.data.messages = allMessages || [];
+        backup.metadata.totalMessages = allMessages?.length || 0;
 
-      // Get unit IDs from user roles for fetching unit-specific data
-      const unitIds = userRoles?.map(ur => ur.unit_id) || [];
+        setExportProgress(40);
+        const { data: allNotifications } = await supabase.from("notifications").select("*");
+        backup.data.notifications = allNotifications || [];
 
-      if (unitIds.length > 0) {
-        // Fetch activities reports
-        setExportProgress(55);
-        const { data: activities } = await supabase
-          .from("activities_report")
-          .select("*")
-          .in("unit_id", unitIds);
-        backup.data.activitiesReports = activities || [];
+        setExportProgress(50);
+        const { data: allActivities } = await supabase.from("activities_report").select("*");
+        backup.data.activitiesReports = allActivities || [];
 
-        // Fetch public stats
         setExportProgress(60);
-        const { data: publicStats } = await supabase
-          .from("public_stats")
-          .select("*")
-          .in("unit_id", unitIds);
-        backup.data.publicStats = publicStats || [];
+        const { data: allPublicStats } = await supabase.from("public_stats").select("*");
+        backup.data.publicStats = allPublicStats || [];
 
-        // Fetch internal mashwara
         setExportProgress(70);
-        const { data: mashwara } = await supabase
-          .from("internal_mashwara")
-          .select("*")
-          .in("unit_id", unitIds);
-        backup.data.internalMashwara = mashwara || [];
+        const { data: allMashwara } = await supabase.from("internal_mashwara").select("*");
+        backup.data.internalMashwara = allMashwara || [];
 
-        // Fetch mashwara minutes
         setExportProgress(75);
-        const { data: minutes } = await supabase
-          .from("mashwara_minutes")
-          .select("*")
-          .in("unit_id", unitIds);
-        backup.data.mashwaraMinutes = minutes || [];
+        const { data: allMinutes } = await supabase.from("mashwara_minutes").select("*");
+        backup.data.mashwaraMinutes = allMinutes || [];
 
-        // Fetch baytul mal
         setExportProgress(80);
-        const { data: baytulMal } = await supabase
-          .from("baytul_mal")
-          .select("*")
-          .in("unit_id", unitIds);
-        backup.data.baytulMal = baytulMal || [];
+        const { data: allBaytulMal } = await supabase.from("baytul_mal").select("*");
+        backup.data.baytulMal = allBaytulMal || [];
 
-        // Fetch sensitive notes
         setExportProgress(85);
-        const { data: notes } = await supabase
-          .from("sensitive_notes")
+        const { data: allNotes } = await supabase.from("sensitive_notes").select("*");
+        backup.data.sensitiveNotes = allNotes || [];
+
+        setExportProgress(90);
+        const { data: allDirectives } = await supabase.from("admin_directives").select("*");
+        backup.data.adminDirectives = allDirectives || [];
+
+        backup.metadata.totalContacts = allContacts?.length || 0;
+        backup.metadata.totalUsers = allProfiles?.length || 0;
+        backup.metadata.totalUnits = allUnits?.length || 0;
+        backup.metadata.totalReports = (allActivities?.length || 0) + (allPublicStats?.length || 0) + (allMashwara?.length || 0);
+
+      } else {
+        // Regular Admin: Export only own data
+        setExportProgress(5);
+        const { data: profile } = await supabase
+          .from("profiles")
           .select("*")
-          .in("unit_id", unitIds);
-        backup.data.sensitiveNotes = notes || [];
+          .eq("user_id", user.id)
+          .maybeSingle();
+        backup.data.profile = profile;
 
-        backup.metadata.totalReports = 
-          (activities?.length || 0) + 
-          (publicStats?.length || 0) + 
-          (mashwara?.length || 0);
+        setExportProgress(15);
+        const { data: contacts } = await supabase
+          .from("contacts")
+          .select("*")
+          .eq("owner_user_id", user.id);
+        backup.data.contacts = contacts || [];
+        backup.metadata.totalContacts = contacts?.length || 0;
+
+        setExportProgress(25);
+        const { data: messages } = await supabase
+          .from("messages")
+          .select("*")
+          .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
+        backup.data.messages = messages || [];
+        backup.metadata.totalMessages = messages?.length || 0;
+
+        setExportProgress(35);
+        const { data: notifications } = await supabase
+          .from("notifications")
+          .select("*")
+          .eq("recipient_user_id", user.id);
+        backup.data.notifications = notifications || [];
+
+        setExportProgress(45);
+        const { data: userRoles } = await supabase
+          .from("user_roles")
+          .select("*")
+          .eq("user_id", user.id);
+        backup.data.userRoles = userRoles || [];
+
+        const unitIds = userRoles?.map(ur => ur.unit_id) || [];
+
+        if (unitIds.length > 0) {
+          setExportProgress(55);
+          const { data: activities } = await supabase
+            .from("activities_report")
+            .select("*")
+            .in("unit_id", unitIds);
+          backup.data.activitiesReports = activities || [];
+
+          setExportProgress(60);
+          const { data: publicStats } = await supabase
+            .from("public_stats")
+            .select("*")
+            .in("unit_id", unitIds);
+          backup.data.publicStats = publicStats || [];
+
+          setExportProgress(70);
+          const { data: mashwara } = await supabase
+            .from("internal_mashwara")
+            .select("*")
+            .in("unit_id", unitIds);
+          backup.data.internalMashwara = mashwara || [];
+
+          setExportProgress(75);
+          const { data: minutes } = await supabase
+            .from("mashwara_minutes")
+            .select("*")
+            .in("unit_id", unitIds);
+          backup.data.mashwaraMinutes = minutes || [];
+
+          setExportProgress(80);
+          const { data: baytulMal } = await supabase
+            .from("baytul_mal")
+            .select("*")
+            .in("unit_id", unitIds);
+          backup.data.baytulMal = baytulMal || [];
+
+          setExportProgress(85);
+          const { data: notes } = await supabase
+            .from("sensitive_notes")
+            .select("*")
+            .in("unit_id", unitIds);
+          backup.data.sensitiveNotes = notes || [];
+
+          backup.metadata.totalReports = 
+            (activities?.length || 0) + 
+            (publicStats?.length || 0) + 
+            (mashwara?.length || 0);
+        }
+
+        setExportProgress(90);
+        const { data: directives } = await supabase
+          .from("admin_directives")
+          .select("*")
+          .or(`target_user_id.eq.${user.id},sender_user_id.eq.${user.id}`);
+        backup.data.adminDirectives = directives || [];
       }
-
-      // Fetch admin directives
-      setExportProgress(90);
-      const { data: directives } = await supabase
-        .from("admin_directives")
-        .select("*")
-        .or(`target_user_id.eq.${user.id},sender_user_id.eq.${user.id}`);
-      backup.data.adminDirectives = directives || [];
 
       setExportProgress(100);
 
-      // Download the backup file
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `tabligh-manager-backup-${new Date().toISOString().split('T')[0]}.json`;
+      const prefix = isGlobalAdmin ? "full-system-backup" : "tabligh-manager-backup";
+      a.download = `${prefix}-${new Date().toISOString().split('T')[0]}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      toast.success(`ব্যাকআপ সফল! ${backup.metadata.totalMessages} মেসেজ, ${backup.metadata.totalContacts} কন্টাক্ট, ${backup.metadata.totalReports} রিপোর্ট`);
+      const msg = isGlobalAdmin 
+        ? `সম্পূর্ণ সিস্টেম ব্যাকআপ সফল! ${backup.metadata.totalUsers || 0} ইউজার, ${backup.metadata.totalUnits || 0} ইউনিট`
+        : `ব্যাকআপ সফল! ${backup.metadata.totalMessages} মেসেজ, ${backup.metadata.totalContacts} কন্টাক্ট`;
+      toast.success(msg);
     } catch (error) {
       console.error("Backup error:", error);
       toast.error("ব্যাকআপ ব্যর্থ হয়েছে");
@@ -248,6 +333,16 @@ export function DataBackupRestore() {
   const restoreData = async () => {
     if (!user?.id || !pendingBackup) return;
 
+    const isGlobalAdmin = await checkIfGlobalAdmin();
+
+    // Only Super Admin can restore Super Admin backups
+    if (pendingBackup.isSuperAdminBackup && !isGlobalAdmin) {
+      toast.error("শুধুমাত্র সুপার অ্যাডমিন সম্পূর্ণ সিস্টেম ব্যাকআপ রিস্টোর করতে পারবেন");
+      setShowRestoreDialog(false);
+      setPendingBackup(null);
+      return;
+    }
+
     setShowRestoreDialog(false);
     setIsImporting(true);
     setImportProgress(0);
@@ -262,18 +357,26 @@ export function DataBackupRestore() {
           const { id, created_at, ...contactData } = contact;
           await supabase.from("contacts").upsert({
             ...contactData,
-            owner_user_id: user.id,
+            owner_user_id: isGlobalAdmin && backup.isSuperAdminBackup ? contactData.owner_user_id : user.id,
           }, { onConflict: 'id' });
         }
       }
 
-      // Restore messages (only sent messages can be restored)
+      // Restore messages (only sent messages can be restored for regular users)
       setImportProgress(40);
-      const sentMessages = backup.data.messages.filter(m => m.sender_id === backup.userId);
-      if (sentMessages.length > 0) {
+      if (isGlobalAdmin && backup.isSuperAdminBackup) {
+        // Super Admin restores all messages
+        for (const msg of backup.data.messages) {
+          const { id, created_at, updated_at, ...msgData } = msg;
+          await supabase.from("messages").upsert({
+            id,
+            ...msgData,
+          }, { onConflict: 'id' });
+        }
+      } else {
+        const sentMessages = backup.data.messages.filter(m => m.sender_id === backup.userId);
         for (const msg of sentMessages) {
           const { id, created_at, updated_at, ...msgData } = msg;
-          // Update sender_id to current user
           await supabase.from("messages").upsert({
             ...msgData,
             sender_id: user.id,
@@ -283,7 +386,15 @@ export function DataBackupRestore() {
 
       // Restore profile data
       setImportProgress(60);
-      if (backup.data.profile) {
+      if (isGlobalAdmin && backup.isSuperAdminBackup && backup.data.allProfiles) {
+        for (const prof of backup.data.allProfiles) {
+          const { id, created_at, updated_at, ...profData } = prof;
+          await supabase.from("profiles").upsert({
+            id,
+            ...profData,
+          }, { onConflict: 'id' });
+        }
+      } else if (backup.data.profile) {
         const { id, user_id, created_at, updated_at, ...profileData } = backup.data.profile;
         await supabase
           .from("profiles")
@@ -291,7 +402,6 @@ export function DataBackupRestore() {
           .eq("user_id", user.id);
       }
 
-      // Mark notifications as synced
       setImportProgress(80);
 
       setImportProgress(100);
@@ -355,6 +465,31 @@ export function DataBackupRestore() {
     setIsExporting(false);
   };
 
+  // Mamur cannot use this feature
+  if (isMamur) {
+    return (
+      <Card className="card-white">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Lock className="w-5 h-5 text-muted-foreground" />
+            ডেটা ব্যাকআপ ও রিস্টোর
+          </CardTitle>
+          <CardDescription>
+            এই ফিচার শুধুমাত্র অ্যাডমিন (আমির/শুরা) ব্যবহার করতে পারবেন
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center py-8 text-muted-foreground">
+            <div className="text-center">
+              <Lock className="w-12 h-12 mx-auto mb-3 opacity-30" />
+              <p>আপনার রোলে এই ফিচার ব্যবহার করার অনুমতি নেই</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <>
       <Card className="card-white">
@@ -362,9 +497,18 @@ export function DataBackupRestore() {
           <CardTitle className="flex items-center gap-2">
             <Database className="w-5 h-5 text-amber-600" />
             ডেটা ব্যাকআপ ও রিস্টোর
+            {isSuperAdmin && (
+              <span className="ml-2 px-2 py-0.5 bg-amber-500/10 text-amber-600 text-xs rounded-full flex items-center gap-1">
+                <Crown className="w-3 h-3" />
+                সুপার অ্যাডমিন
+              </span>
+            )}
           </CardTitle>
           <CardDescription>
-            আপনার সমস্ত ডেটা নিরাপদে সংরক্ষণ করুন এবং প্রয়োজনে পুনরুদ্ধার করুন
+            {isSuperAdmin 
+              ? "সম্পূর্ণ সিস্টেমের সকল ডেটা ব্যাকআপ ও রিস্টোর করুন"
+              : "আপনার অ্যাকাউন্টের সমস্ত ডেটা নিরাপদে সংরক্ষণ করুন"
+            }
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -375,9 +519,14 @@ export function DataBackupRestore() {
                 <Shield className="w-5 h-5 text-amber-600" />
               </div>
               <div className="flex-1">
-                <h4 className="font-medium mb-1">সম্পূর্ণ ডেটা ব্যাকআপ</h4>
+                <h4 className="font-medium mb-1">
+                  {isSuperAdmin ? "সম্পূর্ণ সিস্টেম ব্যাকআপ" : "আমার ডেটা ব্যাকআপ"}
+                </h4>
                 <p className="text-sm text-muted-foreground mb-3">
-                  প্রোফাইল, কন্টাক্ট, মেসেজ, রিপোর্ট, মাশওয়ারা, বায়তুল মাল - সবকিছু
+                  {isSuperAdmin 
+                    ? "সকল ইউজার, ইউনিট, মেসেজ, রিপোর্ট - সম্পূর্ণ সিস্টেম"
+                    : "প্রোফাইল, কন্টাক্ট, মেসেজ, রিপোর্ট - আপনার সবকিছু"
+                  }
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button 
@@ -492,20 +641,32 @@ export function DataBackupRestore() {
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle className="w-3 h-3 text-green-500" />
-                <span>মাশওয়ারা মিনিটস</span>
+                <span>মাশওয়ারা রেকর্ড</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle className="w-3 h-3 text-green-500" />
                 <span>বায়তুল মাল</span>
               </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-3 h-3 text-green-500" />
-                <span>সেনসিটিভ নোটস</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-3 h-3 text-green-500" />
-                <span>এডমিন ডিরেক্টিভ</span>
-              </div>
+              {isSuperAdmin && (
+                <>
+                  <div className="flex items-center gap-2 col-span-2 mt-2 pt-2 border-t">
+                    <Crown className="w-3 h-3 text-amber-500" />
+                    <span className="font-medium text-amber-600">সুপার অ্যাডমিন অতিরিক্ত:</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="w-3 h-3 text-amber-500" />
+                    <span>সকল ইউজার প্রোফাইল</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="w-3 h-3 text-amber-500" />
+                    <span>সকল ইউনিট</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="w-3 h-3 text-amber-500" />
+                    <span>সকল রোল অ্যাসাইনমেন্ট</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </CardContent>
@@ -515,50 +676,34 @@ export function DataBackupRestore() {
       <Dialog open={showRestoreDialog} onOpenChange={setShowRestoreDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-amber-500" />
-              ডেটা রিস্টোর নিশ্চিত করুন
-            </DialogTitle>
+            <DialogTitle>ডেটা রিস্টোর নিশ্চিত করুন</DialogTitle>
             <DialogDescription>
-              ব্যাকআপ ফাইল থেকে ডেটা পুনরুদ্ধার করা হবে
+              {pendingBackup?.isSuperAdminBackup 
+                ? "এটি একটি সম্পূর্ণ সিস্টেম ব্যাকআপ। রিস্টোর করলে সিস্টেমের ডেটা আপডেট হবে।"
+                : "রিস্টোর করলে আপনার বর্তমান ডেটা আপডেট হবে।"
+              }
             </DialogDescription>
           </DialogHeader>
           
           {backupStats && (
-            <div className="py-4 space-y-3">
-              <div className="p-3 rounded-lg bg-secondary/50">
-                <p className="text-sm">
-                  <strong>ব্যাকআপ তারিখ:</strong>{" "}
-                  {pendingBackup?.exportDate ? new Date(pendingBackup.exportDate).toLocaleDateString('bn-BD') : ''}
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-center">
-                  <p className="text-2xl font-bold text-amber-600">{backupStats.totalMessages}</p>
-                  <p className="text-xs text-muted-foreground">মেসেজ</p>
-                </div>
-                <div className="p-3 rounded-lg bg-sky-50 dark:bg-sky-900/20 text-center">
-                  <p className="text-2xl font-bold text-sky-600">{backupStats.totalContacts}</p>
-                  <p className="text-xs text-muted-foreground">কন্টাক্ট</p>
-                </div>
-                <div className="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 text-center">
-                  <p className="text-2xl font-bold text-green-600">{backupStats.totalReports}</p>
-                  <p className="text-xs text-muted-foreground">রিপোর্ট</p>
-                </div>
-              </div>
-              <p className="text-sm text-amber-600 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4" />
-                বিদ্যমান ডেটা আপডেট হতে পারে
-              </p>
+            <div className="py-4 space-y-2 text-sm">
+              <p>📅 ব্যাকআপ তারিখ: {new Date(pendingBackup?.exportDate || "").toLocaleDateString('bn-BD')}</p>
+              <p>💬 মেসেজ: {backupStats.totalMessages}</p>
+              <p>👥 কন্টাক্ট: {backupStats.totalContacts}</p>
+              <p>📊 রিপোর্ট: {backupStats.totalReports}</p>
+              {backupStats.totalUsers && <p>👤 ইউজার: {backupStats.totalUsers}</p>}
+              {backupStats.totalUnits && <p>🏢 ইউনিট: {backupStats.totalUnits}</p>}
+              {pendingBackup?.isSuperAdminBackup && (
+                <p className="text-amber-600 font-medium mt-2">⚠️ সুপার অ্যাডমিন ব্যাকআপ</p>
+              )}
             </div>
           )}
-
+          
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowRestoreDialog(false)}>
               বাতিল
             </Button>
             <Button variant="golden" onClick={restoreData}>
-              <Upload className="w-4 h-4 mr-2" />
               রিস্টোর করুন
             </Button>
           </DialogFooter>
