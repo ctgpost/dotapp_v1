@@ -8,10 +8,24 @@ import { toast } from "sonner";
 import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
-  MessageSquare, ArrowLeft, Mic, Check, CheckCheck
+  MessageSquare, ArrowLeft, Mic, Check, CheckCheck,
+  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RealtimeChannel } from "@supabase/supabase-js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 interface Message {
   id: string;
@@ -22,6 +36,10 @@ interface Message {
   created_at: string;
   audio_url?: string | null;
   audio_duration?: number | null;
+  file_url?: string | null;
+  file_type?: string | null;
+  file_name?: string | null;
+  is_edited?: boolean;
 }
 
 interface Contact {
@@ -43,17 +61,16 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [editingMessage, setEditingMessage] = useState<Message | null>(null);
+  const [editText, setEditText] = useState("");
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const presenceChannelRef = useRef<RealtimeChannel | null>(null);
 
-  // Get the correct receiver ID - prioritize contact_user_id
   const receiverId = contact.contact_user_id || contact.id;
-  console.log("ChatPanel initialized with:", { 
-    contactId: contact.id, 
-    contactUserId: contact.contact_user_id,
-    receiverId 
-  });
 
   // Subscribe to presence for typing indicator
   useEffect(() => {
@@ -86,7 +103,8 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   useEffect(() => {
     if (user) {
       fetchMessages();
-      subscribeToMessages();
+      const unsubscribe = subscribeToMessages();
+      return unsubscribe;
     }
   }, [user, contact.id]);
 
@@ -100,15 +118,12 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
 
   const fetchMessages = async () => {
     if (!user?.id || !receiverId) {
-      console.log("Missing user or receiver ID:", { userId: user?.id, receiverId });
       setIsLoading(false);
       return;
     }
     
     setIsLoading(true);
-    console.log("Fetching messages between:", { userId: user.id, receiverId });
     
-    // Use separate conditions for better RLS compatibility
     const { data, error } = await supabase
       .from("messages")
       .select("*")
@@ -118,15 +133,13 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     if (error) {
       console.error("Error fetching messages:", error);
     } else {
-      // Filter messages for this specific conversation
       const conversationMessages = (data || []).filter(
         msg => 
           (msg.sender_id === user.id && msg.receiver_id === receiverId) ||
           (msg.sender_id === receiverId && msg.receiver_id === user.id)
       );
-      console.log("Filtered conversation messages:", conversationMessages.length);
-      setMessages(conversationMessages);
-      markMessagesAsRead(conversationMessages);
+      setMessages(conversationMessages as Message[]);
+      markMessagesAsRead(conversationMessages as Message[]);
     }
     setIsLoading(false);
   };
@@ -150,42 +163,35 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "messages",
         },
         (payload) => {
-          const newMsg = payload.new as Message;
-          if (
-            (newMsg.sender_id === user?.id && newMsg.receiver_id === receiverId) ||
-            (newMsg.sender_id === receiverId && newMsg.receiver_id === user?.id)
-          ) {
-            setMessages(prev => [...prev, newMsg]);
-            
-            // Mark as read if we're the receiver
-            if (newMsg.receiver_id === user?.id) {
-              supabase
-                .from("messages")
-                .update({ is_read: true })
-                .eq("id", newMsg.id);
+          if (payload.eventType === "INSERT") {
+            const newMsg = payload.new as Message;
+            if (
+              (newMsg.sender_id === user?.id && newMsg.receiver_id === receiverId) ||
+              (newMsg.sender_id === receiverId && newMsg.receiver_id === user?.id)
+            ) {
+              setMessages(prev => [...prev, newMsg]);
+              if (newMsg.receiver_id === user?.id) {
+                supabase
+                  .from("messages")
+                  .update({ is_read: true })
+                  .eq("id", newMsg.id);
+              }
             }
-          }
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "messages",
-        },
-        (payload) => {
-          const updatedMsg = payload.new as Message;
-          // Update read status for our sent messages
-          if (updatedMsg.sender_id === user?.id) {
+          } else if (payload.eventType === "UPDATE") {
+            const updatedMsg = payload.new as Message;
             setMessages(prev => 
-              prev.map(m => m.id === updatedMsg.id ? { ...m, is_read: updatedMsg.is_read } : m)
+              prev.map(m => m.id === updatedMsg.id ? updatedMsg : m)
             );
+          } else if (payload.eventType === "DELETE") {
+            const deletedId = payload.old?.id;
+            if (deletedId) {
+              setMessages(prev => prev.filter(m => m.id !== deletedId));
+            }
           }
         }
       )
@@ -207,7 +213,7 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     });
 
     if (error) {
-      toast.error("Failed to send message");
+      toast.error("মেসেজ পাঠাতে ব্যর্থ");
     } else {
       setNewMessage("");
     }
@@ -218,7 +224,6 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     setIsSending(true);
     
     try {
-      // Convert blob to base64 data URL for simplicity
       const reader = new FileReader();
       reader.readAsDataURL(audioBlob);
       
@@ -234,32 +239,141 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
         });
 
         if (error) {
-          toast.error("Failed to send voice message");
-          console.error(error);
-        } else {
-          toast.success("Voice message sent!");
+          toast.error("ভয়েস মেসেজ পাঠাতে ব্যর্থ");
         }
         setIsSending(false);
       };
     } catch (error) {
       console.error("Error sending voice message:", error);
-      toast.error("Failed to send voice message");
+      toast.error("ভয়েস মেসেজ পাঠাতে ব্যর্থ");
       setIsSending(false);
     }
+  };
+
+  const handleFileUpload = async (file: File, type: 'image' | 'file') => {
+    if (!user?.id) return;
+    
+    setIsSending(true);
+    
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from('message-attachments')
+        .upload(fileName, file);
+
+      if (uploadError) {
+        throw uploadError;
+      }
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('message-attachments')
+        .getPublicUrl(fileName);
+
+      const fileType = type === 'image' ? 'image' : file.type || 'file';
+      
+      const { error } = await supabase.from("messages").insert({
+        sender_id: user.id,
+        receiver_id: receiverId,
+        message_text: type === 'image' ? '📷 Image' : `📎 ${file.name}`,
+        file_url: publicUrl,
+        file_type: fileType,
+        file_name: file.name,
+      });
+
+      if (error) {
+        toast.error("ফাইল পাঠাতে ব্যর্থ");
+      } else {
+        toast.success(type === 'image' ? "ছবি পাঠানো হয়েছে" : "ফাইল পাঠানো হয়েছে");
+      }
+    } catch (error) {
+      console.error("Upload error:", error);
+      toast.error("আপলোড ব্যর্থ হয়েছে");
+    }
+    
+    setIsSending(false);
+  };
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("ফাইল সাইজ ১০MB এর বেশি হতে পারবে না");
+        return;
+      }
+      handleFileUpload(file, 'image');
+    }
+    e.target.value = '';
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("ফাইল সাইজ ১০MB এর বেশি হতে পারবে না");
+        return;
+      }
+      handleFileUpload(file, 'file');
+    }
+    e.target.value = '';
+  };
+
+  const handleDeleteMessage = async (messageId: string) => {
+    const { error } = await supabase
+      .from("messages")
+      .delete()
+      .eq("id", messageId);
+
+    if (error) {
+      toast.error("মেসেজ মুছতে ব্যর্থ");
+    } else {
+      setMessages(prev => prev.filter(m => m.id !== messageId));
+      toast.success("মেসেজ মুছে ফেলা হয়েছে");
+    }
+  };
+
+  const handleEditMessage = async () => {
+    if (!editingMessage || !editText.trim()) return;
+
+    const { error } = await supabase
+      .from("messages")
+      .update({ 
+        message_text: editText.trim(),
+        is_edited: true,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", editingMessage.id);
+
+    if (error) {
+      toast.error("মেসেজ এডিট করতে ব্যর্থ");
+    } else {
+      setMessages(prev => 
+        prev.map(m => m.id === editingMessage.id 
+          ? { ...m, message_text: editText.trim(), is_edited: true } 
+          : m
+        )
+      );
+      toast.success("মেসেজ আপডেট হয়েছে");
+    }
+    setEditingMessage(null);
+    setEditText("");
+  };
+
+  const openEditDialog = (msg: Message) => {
+    setEditingMessage(msg);
+    setEditText(msg.message_text);
   };
 
   const handleTyping = useCallback(async () => {
     if (!presenceChannelRef.current || !user) return;
 
-    // Update presence to show typing
     await presenceChannelRef.current.track({ user_id: user.id, is_typing: true });
 
-    // Clear existing timeout
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);
     }
 
-    // Set timeout to stop typing indicator after 2 seconds
     typingTimeoutRef.current = setTimeout(async () => {
       if (presenceChannelRef.current && user) {
         await presenceChannelRef.current.track({ user_id: user.id, is_typing: false });
@@ -283,171 +397,313 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     if (contact.contact_phone) {
       window.location.href = `tel:${contact.contact_phone}`;
     } else {
-      toast.error("No phone number available");
+      toast.error("ফোন নম্বর নেই");
     }
   };
 
   const handleVideoCall = () => {
-    toast.info("Video call feature coming soon!");
+    toast.info("ভিডিও কল শীঘ্রই আসছে!");
+  };
+
+  const renderMessageContent = (msg: Message) => {
+    // Image message
+    if (msg.file_url && msg.file_type?.includes('image')) {
+      return (
+        <div className="py-1">
+          <img 
+            src={msg.file_url} 
+            alt={msg.file_name || 'Image'} 
+            className="max-w-full rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+            style={{ maxHeight: '200px' }}
+            onClick={() => setImagePreview(msg.file_url!)}
+          />
+        </div>
+      );
+    }
+    
+    // File message
+    if (msg.file_url && !msg.file_type?.includes('image')) {
+      return (
+        <a 
+          href={msg.file_url} 
+          target="_blank" 
+          rel="noopener noreferrer"
+          className="flex items-center gap-2 py-1 hover:underline"
+        >
+          <FileText className="w-5 h-5" />
+          <span className="text-sm">{msg.file_name || 'File'}</span>
+        </a>
+      );
+    }
+    
+    // Voice message
+    if (msg.audio_url) {
+      return (
+        <div className="py-1">
+          <div className="flex items-center gap-2 mb-1">
+            <Mic className="w-4 h-4" />
+            <span className="text-sm">Voice Message</span>
+          </div>
+          <AudioPlayer 
+            audioUrl={msg.audio_url} 
+            duration={msg.audio_duration || undefined}
+          />
+        </div>
+      );
+    }
+    
+    // Text message
+    return (
+      <p className="text-sm whitespace-pre-wrap">{msg.message_text}</p>
+    );
   };
 
   return (
-    <Card className="card-white flex flex-col h-[500px]">
-      <CardHeader className="pb-3 border-b">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
-              <ArrowLeft className="w-4 h-4" />
-            </Button>
-            <div className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center">
-              <MessageSquare className="w-5 h-5 text-amber-600" />
+    <>
+      <Card className="card-white flex flex-col h-[500px]">
+        <CardHeader className="pb-3 border-b">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <div className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center">
+                <MessageSquare className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <CardTitle className="text-base">{contact.contact_name}</CardTitle>
+                {contact.contact_phone && (
+                  <p className="text-xs text-muted-foreground">{contact.contact_phone}</p>
+                )}
+              </div>
             </div>
-            <div>
-              <CardTitle className="text-base">{contact.contact_name}</CardTitle>
+            <div className="flex items-center gap-1">
               {contact.contact_phone && (
-                <p className="text-xs text-muted-foreground">{contact.contact_phone}</p>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleCall}
+                  className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-100"
+                >
+                  <Phone className="w-4 h-4" />
+                </Button>
               )}
-            </div>
-          </div>
-          <div className="flex items-center gap-1">
-            {contact.contact_phone && (
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={handleCall}
-                className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-100"
+                onClick={handleVideoCall}
+                className="h-8 w-8 text-sky-600 hover:text-sky-700 hover:bg-sky-100"
               >
-                <Phone className="w-4 h-4" />
+                <Video className="w-4 h-4" />
               </Button>
-            )}
+              <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        
+        <CardContent className="flex-1 overflow-y-auto p-4 space-y-3">
+          {isLoading ? (
+            <div className="flex items-center justify-center h-full">
+              <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+              <MessageSquare className="w-12 h-12 mb-2 opacity-30" />
+              <p className="text-sm">এখনো কোনো মেসেজ নেই</p>
+              <p className="text-xs">কথোপকথন শুরু করুন!</p>
+            </div>
+          ) : (
+            messages.map((msg) => {
+              const isSent = msg.sender_id === user?.id;
+              const canEdit = isSent && !msg.audio_url && !msg.file_url;
+              
+              return (
+                <div
+                  key={msg.id}
+                  className={cn(
+                    "flex group",
+                    isSent ? "justify-end" : "justify-start"
+                  )}
+                >
+                  <div className="flex items-start gap-1">
+                    {isSent && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <MoreVertical className="w-3 h-3" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {canEdit && (
+                            <DropdownMenuItem onClick={() => openEditDialog(msg)}>
+                              <Edit2 className="w-4 h-4 mr-2" />
+                              এডিট করুন
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem 
+                            onClick={() => handleDeleteMessage(msg.id)}
+                            className="text-red-600"
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            মুছুন
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                    <div
+                      className={cn(
+                        "max-w-[75%] px-4 py-2 rounded-2xl",
+                        isSent
+                          ? "bg-amber-500 text-white rounded-br-sm"
+                          : "bg-secondary text-foreground rounded-bl-sm"
+                      )}
+                    >
+                      {renderMessageContent(msg)}
+                      <div className={cn(
+                        "flex items-center gap-1 text-[10px] mt-1",
+                        isSent ? "text-white/70 justify-end" : "text-muted-foreground"
+                      )}>
+                        {msg.is_edited && <span>(এডিটেড)</span>}
+                        <span>
+                          {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        {isSent && (
+                          msg.is_read ? (
+                            <span title="পড়া হয়েছে">
+                              <CheckCheck className="w-3 h-3 text-blue-300" />
+                            </span>
+                          ) : (
+                            <span title="পাঠানো হয়েছে">
+                              <Check className="w-3 h-3" />
+                            </span>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+          
+          {isTyping && (
+            <div className="flex justify-start">
+              <div className="bg-secondary text-muted-foreground px-4 py-2 rounded-2xl rounded-bl-sm">
+                <div className="flex items-center gap-1">
+                  <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                </div>
+              </div>
+            </div>
+          )}
+          
+          <div ref={messagesEndRef} />
+        </CardContent>
+
+        {/* Message Input */}
+        <div className="p-4 border-t">
+          <div className="flex gap-2 items-center">
+            <input
+              type="file"
+              ref={imageInputRef}
+              onChange={handleImageSelect}
+              accept="image/*"
+              className="hidden"
+            />
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileSelect}
+              className="hidden"
+            />
             <Button
               variant="ghost"
               size="icon"
-              onClick={handleVideoCall}
-              className="h-8 w-8 text-sky-600 hover:text-sky-700 hover:bg-sky-100"
+              onClick={() => imageInputRef.current?.click()}
+              disabled={isSending}
+              className="h-9 w-9 text-amber-600 hover:text-amber-700 hover:bg-amber-100"
+              title="ছবি পাঠান"
             >
-              <Video className="w-4 h-4" />
+              <Image className="w-5 h-5" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
-              <X className="w-4 h-4" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isSending}
+              className="h-9 w-9 text-sky-600 hover:text-sky-700 hover:bg-sky-100"
+              title="ফাইল পাঠান"
+            >
+              <Paperclip className="w-5 h-5" />
+            </Button>
+            <VoiceRecorder 
+              onRecordingComplete={handleSendVoiceMessage}
+              disabled={isSending}
+            />
+            <Input
+              placeholder="মেসেজ লিখুন..."
+              value={newMessage}
+              onChange={handleInputChange}
+              onKeyPress={handleKeyPress}
+              className="flex-1"
+            />
+            <Button
+              variant="golden"
+              size="icon"
+              onClick={handleSendMessage}
+              disabled={isSending || !newMessage.trim()}
+            >
+              {isSending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
             </Button>
           </div>
         </div>
-      </CardHeader>
-      
-      <CardContent className="flex-1 overflow-y-auto p-4 space-y-3">
-        {isLoading ? (
-          <div className="flex items-center justify-center h-full">
-            <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-            <MessageSquare className="w-12 h-12 mb-2 opacity-30" />
-            <p className="text-sm">No messages yet</p>
-            <p className="text-xs">Start a conversation!</p>
-          </div>
-        ) : (
-          messages.map((msg) => {
-            const isSent = msg.sender_id === user?.id;
-            return (
-              <div
-                key={msg.id}
-                className={cn(
-                  "flex",
-                  isSent ? "justify-end" : "justify-start"
-                )}
-              >
-                <div
-                  className={cn(
-                    "max-w-[75%] px-4 py-2 rounded-2xl",
-                    isSent
-                      ? "bg-amber-500 text-white rounded-br-sm"
-                      : "bg-secondary text-foreground rounded-bl-sm"
-                  )}
-                >
-                  {msg.audio_url ? (
-                    <div className="py-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Mic className="w-4 h-4" />
-                        <span className="text-sm">Voice Message</span>
-                      </div>
-                      <AudioPlayer 
-                        audioUrl={msg.audio_url} 
-                        duration={msg.audio_duration || undefined}
-                      />
-                    </div>
-                  ) : (
-                    <p className="text-sm whitespace-pre-wrap">{msg.message_text}</p>
-                  )}
-                  <div className={cn(
-                    "flex items-center gap-1 text-[10px] mt-1",
-                    isSent ? "text-white/70 justify-end" : "text-muted-foreground"
-                  )}>
-                    <span>
-                      {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                    {isSent && (
-                      msg.is_read ? (
-                        <span title="পড়া হয়েছে">
-                          <CheckCheck className="w-3 h-3 text-blue-300" />
-                        </span>
-                      ) : (
-                        <span title="পাঠানো হয়েছে">
-                          <Check className="w-3 h-3" />
-                        </span>
-                      )
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })
-        )}
-        
-        {/* Typing Indicator */}
-        {isTyping && (
-          <div className="flex justify-start">
-            <div className="bg-secondary text-muted-foreground px-4 py-2 rounded-2xl rounded-bl-sm">
-              <div className="flex items-center gap-1">
-                <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-              </div>
-            </div>
-          </div>
-        )}
-        
-        <div ref={messagesEndRef} />
-      </CardContent>
+      </Card>
 
-      {/* Message Input */}
-      <div className="p-4 border-t">
-        <div className="flex gap-2 items-center">
-          <VoiceRecorder 
-            onRecordingComplete={handleSendVoiceMessage}
-            disabled={isSending}
-          />
+      {/* Edit Message Dialog */}
+      <Dialog open={!!editingMessage} onOpenChange={() => setEditingMessage(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>মেসেজ এডিট করুন</DialogTitle>
+          </DialogHeader>
           <Input
-            placeholder="Type a message..."
-            value={newMessage}
-            onChange={handleInputChange}
-            onKeyPress={handleKeyPress}
-            className="flex-1"
+            value={editText}
+            onChange={(e) => setEditText(e.target.value)}
+            placeholder="নতুন মেসেজ..."
           />
-          <Button
-            variant="golden"
-            size="icon"
-            onClick={handleSendMessage}
-            disabled={isSending || !newMessage.trim()}
-          >
-            {isSending ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Send className="w-4 h-4" />
-            )}
-          </Button>
-        </div>
-      </div>
-    </Card>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingMessage(null)}>
+              বাতিল
+            </Button>
+            <Button variant="golden" onClick={handleEditMessage}>
+              সংরক্ষণ করুন
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Image Preview Dialog */}
+      <Dialog open={!!imagePreview} onOpenChange={() => setImagePreview(null)}>
+        <DialogContent className="max-w-3xl">
+          {imagePreview && (
+            <img 
+              src={imagePreview} 
+              alt="Preview" 
+              className="w-full h-auto max-h-[80vh] object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
