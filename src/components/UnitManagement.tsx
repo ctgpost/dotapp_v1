@@ -8,8 +8,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { 
   Building, Plus, Trash2, Loader2, ChevronDown, ChevronRight, 
-  Globe, Flag, MapPin, Landmark, Home, Users, Pencil, X, Check
+  Globe, Flag, MapPin, Landmark, Home, Users, Pencil, X, Check, Search, GripVertical
 } from "lucide-react";
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  useSortable,
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 interface Unit {
   id: string;
@@ -42,10 +56,197 @@ const getNextLevel = (parentLevel: string): UnitLevel | null => {
   return UNIT_LEVELS[currentIndex + 1].value;
 };
 
+interface SortableUnitItemProps {
+  unit: Unit;
+  depth: number;
+  hasChildren: boolean;
+  isExpanded: boolean;
+  isEditing: boolean;
+  canAddChild: boolean;
+  editName: string;
+  editDescription: string;
+  isSaving: boolean;
+  onToggleExpand: () => void;
+  onEdit: () => void;
+  onSaveEdit: () => void;
+  onCancelEdit: () => void;
+  onAddChild: () => void;
+  onDelete: () => void;
+  onEditNameChange: (value: string) => void;
+  onEditDescriptionChange: (value: string) => void;
+  getLevelIcon: (level: string) => React.ElementType;
+  getLevelLabel: (level: string) => string;
+}
+
+function SortableUnitItem({
+  unit,
+  depth,
+  hasChildren,
+  isExpanded,
+  isEditing,
+  canAddChild,
+  editName,
+  editDescription,
+  isSaving,
+  onToggleExpand,
+  onEdit,
+  onSaveEdit,
+  onCancelEdit,
+  onAddChild,
+  onDelete,
+  onEditNameChange,
+  onEditDescriptionChange,
+  getLevelIcon,
+  getLevelLabel,
+}: SortableUnitItemProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: unit.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    marginLeft: `${depth * 20}px`,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  const LevelIcon = getLevelIcon(unit.level);
+
+  return (
+    <div ref={setNodeRef} style={style} className="select-none">
+      <div 
+        className={`flex items-center gap-2 py-3 px-4 rounded-lg transition-colors ${
+          depth === 0 ? 'bg-amber-100 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800' : 'bg-card hover:bg-secondary/50 border border-border'
+        } ${isEditing ? 'ring-2 ring-amber-500' : ''} ${isDragging ? 'shadow-lg' : ''}`}
+      >
+        {/* Drag Handle */}
+        {unit.level !== "global" && (
+          <button
+            {...attributes}
+            {...listeners}
+            className="p-1 rounded hover:bg-secondary cursor-grab active:cursor-grabbing"
+          >
+            <GripVertical className="w-4 h-4 text-muted-foreground" />
+          </button>
+        )}
+
+        {/* Expand/Collapse Button */}
+        <button
+          onClick={onToggleExpand}
+          className={`p-1 rounded hover:bg-secondary ${!hasChildren && 'invisible'}`}
+        >
+          {isExpanded ? (
+            <ChevronDown className="w-4 h-4 text-foreground" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-foreground" />
+          )}
+        </button>
+
+        {/* Level Icon */}
+        <LevelIcon className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+
+        {/* Unit Info or Edit Form */}
+        {isEditing ? (
+          <div className="flex-1 flex flex-col sm:flex-row gap-2">
+            <Input
+              value={editName}
+              onChange={(e) => onEditNameChange(e.target.value)}
+              placeholder="Unit name"
+              className="flex-1 h-9 bg-background border-border text-foreground"
+              autoFocus
+            />
+            <Input
+              value={editDescription}
+              onChange={(e) => onEditDescriptionChange(e.target.value)}
+              placeholder="Description (optional)"
+              className="flex-1 h-9 bg-background border-border text-foreground"
+            />
+            <div className="flex gap-1">
+              <Button
+                variant="default"
+                size="sm"
+                className="h-9 px-3 bg-green-600 hover:bg-green-700 text-white"
+                onClick={onSaveEdit}
+                disabled={isSaving || !editName.trim()}
+              >
+                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-9 px-3"
+                onClick={onCancelEdit}
+                disabled={isSaving}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold text-foreground">{unit.name}</span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 font-medium">
+                  {getLevelLabel(unit.level)}
+                </span>
+              </div>
+              {unit.description && (
+                <p className="text-sm text-muted-foreground mt-0.5">{unit.description}</p>
+              )}
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center gap-1 flex-shrink-0">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                onClick={onEdit}
+                title="Edit unit"
+              >
+                <Pencil className="w-4 h-4 text-blue-600" />
+              </Button>
+              {canAddChild && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8 border-green-300 hover:bg-green-50 dark:hover:bg-green-900/30"
+                  onClick={onAddChild}
+                  title={`Add sub-unit`}
+                >
+                  <Plus className="w-4 h-4 text-green-600" />
+                </Button>
+              )}
+              {unit.level !== "global" && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8 border-red-300 hover:bg-red-50 dark:hover:bg-red-900/30"
+                  onClick={onDelete}
+                  title="Delete unit"
+                >
+                  <Trash2 className="w-4 h-4 text-red-500" />
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function UnitManagement() {
   const [units, setUnits] = useState<Unit[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [expandedUnits, setExpandedUnits] = useState<Set<string>>(new Set());
+  const [searchQuery, setSearchQuery] = useState("");
   
   // Form state for adding
   const [showForm, setShowForm] = useState(false);
@@ -58,6 +259,14 @@ export function UnitManagement() {
   const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    })
+  );
 
   useEffect(() => {
     fetchUnits();
@@ -220,6 +429,32 @@ export function UnitManagement() {
     }
   };
 
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+    
+    if (!over || active.id === over.id) return;
+
+    const draggedUnit = units.find(u => u.id === active.id);
+    const targetUnit = units.find(u => u.id === over.id);
+
+    if (!draggedUnit || !targetUnit) return;
+
+    // Only allow moving within same parent (reordering siblings)
+    if (draggedUnit.parent_id !== targetUnit.parent_id) {
+      toast({ 
+        title: "Info", 
+        description: "Units can only be reordered within the same level. Use edit to change parent.", 
+      });
+      return;
+    }
+
+    // For now, just show a message - full reordering would need an order column in DB
+    toast({ 
+      title: "Reorder", 
+      description: "Unit reordering noted. (Full reorder requires database order column)", 
+    });
+  };
+
   const getLevelIcon = (level: string) => {
     const levelInfo = UNIT_LEVELS.find(l => l.value === level);
     return levelInfo?.icon || Building;
@@ -230,137 +465,87 @@ export function UnitManagement() {
     return levelInfo?.label || level;
   };
 
-  const renderUnitTree = (parentId: string | null, depth: number = 0) => {
-    const children = units.filter(u => u.parent_id === parentId);
+  // Filter units based on search
+  const getFilteredUnits = () => {
+    if (!searchQuery.trim()) return units;
     
-    return children.map(unit => {
-      const hasChildren = units.some(u => u.parent_id === unit.id);
-      const isExpanded = expandedUnits.has(unit.id);
-      const LevelIcon = getLevelIcon(unit.level);
-      const canAddChild = getLevelIndex(unit.level) < UNIT_LEVELS.length - 1;
-      const isEditing = editingUnit?.id === unit.id;
-
-      return (
-        <div key={unit.id} className="select-none">
-          <div 
-            className={`flex items-center gap-2 py-2 px-3 rounded-lg hover:bg-secondary/50 transition-colors ${
-              depth === 0 ? 'bg-amber-50 dark:bg-amber-900/20' : ''
-            } ${isEditing ? 'ring-2 ring-amber-500' : ''}`}
-            style={{ marginLeft: `${depth * 20}px` }}
-          >
-            {/* Expand/Collapse Button */}
-            <button
-              onClick={() => toggleExpand(unit.id)}
-              className={`p-1 rounded hover:bg-secondary ${!hasChildren && 'invisible'}`}
-            >
-              {isExpanded ? (
-                <ChevronDown className="w-4 h-4" />
-              ) : (
-                <ChevronRight className="w-4 h-4" />
-              )}
-            </button>
-
-            {/* Level Icon */}
-            <LevelIcon className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-
-            {/* Unit Info or Edit Form */}
-            {isEditing ? (
-              <div className="flex-1 flex flex-col sm:flex-row gap-2">
-                <Input
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="Unit name"
-                  className="flex-1 h-8"
-                  autoFocus
-                />
-                <Input
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  placeholder="Description (optional)"
-                  className="flex-1 h-8"
-                />
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={handleSaveEdit}
-                    disabled={isSaving || !editName.trim()}
-                  >
-                    {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 text-green-600" />}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={handleCancelEdit}
-                    disabled={isSaving}
-                  >
-                    <X className="w-4 h-4 text-red-500" />
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-foreground truncate">{unit.name}</span>
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
-                      {getLevelLabel(unit.level)}
-                    </span>
-                  </div>
-                  {unit.description && (
-                    <p className="text-xs text-muted-foreground truncate">{unit.description}</p>
-                  )}
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center gap-1 flex-shrink-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => handleEditUnit(unit)}
-                    title="Edit unit"
-                  >
-                    <Pencil className="w-4 h-4 text-blue-600" />
-                  </Button>
-                  {canAddChild && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => handleAddChild(unit)}
-                      title={`Add ${getNextLevel(unit.level)} under ${unit.name}`}
-                    >
-                      <Plus className="w-4 h-4 text-green-600" />
-                    </Button>
-                  )}
-                  {unit.level !== "global" && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => handleDeleteUnit(unit)}
-                      title="Delete unit"
-                    >
-                      <Trash2 className="w-4 h-4 text-red-500" />
-                    </Button>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Render Children */}
-          {isExpanded && hasChildren && (
-            <div className="border-l-2 border-secondary ml-6">
-              {renderUnitTree(unit.id, depth + 1)}
-            </div>
-          )}
-        </div>
-      );
+    const query = searchQuery.toLowerCase();
+    const matchingIds = new Set<string>();
+    
+    // Find all matching units and their ancestors
+    units.forEach(unit => {
+      if (unit.name.toLowerCase().includes(query) || 
+          unit.description?.toLowerCase().includes(query)) {
+        matchingIds.add(unit.id);
+        // Add all ancestors
+        let currentUnit = unit;
+        while (currentUnit.parent_id) {
+          matchingIds.add(currentUnit.parent_id);
+          const parent = units.find(u => u.id === currentUnit.parent_id);
+          if (parent) currentUnit = parent;
+          else break;
+        }
+      }
     });
+    
+    return units.filter(u => matchingIds.has(u.id));
+  };
+
+  const filteredUnits = getFilteredUnits();
+
+  // Auto-expand all when searching
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      setExpandedUnits(new Set(filteredUnits.map(u => u.id)));
+    }
+  }, [searchQuery, filteredUnits.length]);
+
+  const renderUnitTree = (parentId: string | null, depth: number = 0) => {
+    const children = filteredUnits.filter(u => u.parent_id === parentId);
+    
+    return (
+      <SortableContext items={children.map(c => c.id)} strategy={verticalListSortingStrategy}>
+        {children.map(unit => {
+          const hasChildren = filteredUnits.some(u => u.parent_id === unit.id);
+          const isExpanded = expandedUnits.has(unit.id);
+          const canAddChild = getLevelIndex(unit.level) < UNIT_LEVELS.length - 1;
+          const isEditing = editingUnit?.id === unit.id;
+
+          return (
+            <div key={unit.id} className="mb-2">
+              <SortableUnitItem
+                unit={unit}
+                depth={depth}
+                hasChildren={hasChildren}
+                isExpanded={isExpanded}
+                isEditing={isEditing}
+                canAddChild={canAddChild}
+                editName={editName}
+                editDescription={editDescription}
+                isSaving={isSaving}
+                onToggleExpand={() => toggleExpand(unit.id)}
+                onEdit={() => handleEditUnit(unit)}
+                onSaveEdit={handleSaveEdit}
+                onCancelEdit={handleCancelEdit}
+                onAddChild={() => handleAddChild(unit)}
+                onDelete={() => handleDeleteUnit(unit)}
+                onEditNameChange={setEditName}
+                onEditDescriptionChange={setEditDescription}
+                getLevelIcon={getLevelIcon}
+                getLevelLabel={getLevelLabel}
+              />
+
+              {/* Render Children */}
+              {isExpanded && hasChildren && (
+                <div className="border-l-2 border-amber-200 dark:border-amber-800 ml-8 mt-2">
+                  {renderUnitTree(unit.id, depth + 1)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </SortableContext>
+    );
   };
 
   if (isLoading) {
@@ -375,46 +560,48 @@ export function UnitManagement() {
 
   return (
     <div className="space-y-4">
-      {/* Add Unit Form Modal */}
+      {/* Add Unit Form */}
       {showForm && selectedParent && (
-        <Card className="card-dark">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-white">
-              <Plus className="w-5 h-5" />
+        <Card className="bg-gradient-to-br from-slate-800 to-slate-900 border-slate-700">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2 text-white text-lg">
+              <Plus className="w-5 h-5 text-amber-400" />
               Add New {getLevelLabel(getNextLevel(selectedParent.level) || "")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-white/70">
-              Adding under: <span className="font-medium text-white">{selectedParent.name}</span>
-            </p>
+            <div className="px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600">
+              <p className="text-sm text-slate-300">
+                Parent: <span className="font-semibold text-white">{selectedParent.name}</span>
+              </p>
+            </div>
             
             <div className="space-y-2">
-              <Label className="text-white">Name *</Label>
+              <Label className="text-slate-200 font-medium">Name *</Label>
               <Input
                 value={newUnitName}
                 onChange={(e) => setNewUnitName(e.target.value)}
                 placeholder="Enter unit name"
-                className="bg-white/10 border-white/20 text-white placeholder:text-white/50"
+                className="bg-slate-700 border-slate-600 text-white placeholder:text-slate-400 focus:border-amber-500 focus:ring-amber-500"
               />
             </div>
 
             <div className="space-y-2">
-              <Label className="text-white">Description (Optional)</Label>
+              <Label className="text-slate-200 font-medium">Description (Optional)</Label>
               <Textarea
                 value={newUnitDescription}
                 onChange={(e) => setNewUnitDescription(e.target.value)}
                 placeholder="Enter description"
-                className="bg-white/10 border-white/20 text-white placeholder:text-white/50"
+                className="bg-slate-700 border-slate-600 text-white placeholder:text-slate-400 focus:border-amber-500 focus:ring-amber-500"
                 rows={2}
               />
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex gap-3 pt-2">
               <Button
                 variant="outline"
                 onClick={() => setShowForm(false)}
-                className="flex-1 bg-white/10 border-white/20 text-white hover:bg-white/20"
+                className="flex-1 bg-transparent border-slate-500 text-slate-200 hover:bg-slate-700 hover:text-white"
               >
                 Cancel
               </Button>
@@ -424,34 +611,54 @@ export function UnitManagement() {
                 disabled={isSaving || !newUnitName.trim()}
                 className="flex-1"
               >
-                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create"}
+                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Unit"}
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Units Tree */}
+      {/* Search and Units Tree */}
       <Card className="card-white">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-lg">
             <Building className="w-5 h-5 text-amber-500" />
             Unit Hierarchy
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Manage all organizational units. Click ✏️ to edit, + to add sub-units.
+            Manage all organizational units. Click ✏️ to edit, ➕ to add sub-units, drag to reorder.
           </p>
+          
+          {/* Search Input */}
+          <div className="relative mt-4">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search units by name..."
+              className="pl-10"
+            />
+          </div>
         </CardHeader>
         <CardContent>
-          <div className="max-h-[500px] overflow-y-auto">
-            {units.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">
-                No units found. The global unit should be created automatically.
-              </p>
-            ) : (
-              renderUnitTree(null)
-            )}
-          </div>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <div className="max-h-[500px] overflow-y-auto pr-2">
+              {filteredUnits.length === 0 ? (
+                <div className="text-center py-12">
+                  <Building className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-muted-foreground">
+                    {searchQuery ? "No units match your search." : "No units found."}
+                  </p>
+                </div>
+              ) : (
+                renderUnitTree(null)
+              )}
+            </div>
+          </DndContext>
         </CardContent>
       </Card>
     </div>
