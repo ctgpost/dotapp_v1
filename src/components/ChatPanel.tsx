@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
+import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
-  MessageSquare, ArrowLeft
+  MessageSquare, ArrowLeft, Mic
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,8 @@ interface Message {
   message_text: string;
   is_read: boolean;
   created_at: string;
+  audio_url?: string | null;
+  audio_duration?: number | null;
 }
 
 interface Contact {
@@ -69,7 +72,6 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
       console.error("Error fetching messages:", error);
     } else {
       setMessages(data || []);
-      // Mark unread messages as read
       markMessagesAsRead(data || []);
     }
     setIsLoading(false);
@@ -131,6 +133,40 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
       setNewMessage("");
     }
     setIsSending(false);
+  };
+
+  const handleSendVoiceMessage = async (audioBlob: Blob, duration: number) => {
+    setIsSending(true);
+    
+    try {
+      // Convert blob to base64 data URL for simplicity
+      const reader = new FileReader();
+      reader.readAsDataURL(audioBlob);
+      
+      reader.onloadend = async () => {
+        const base64Audio = reader.result as string;
+        
+        const { error } = await supabase.from("messages").insert({
+          sender_id: user?.id,
+          receiver_id: receiverId,
+          message_text: "🎤 Voice Message",
+          audio_url: base64Audio,
+          audio_duration: duration,
+        });
+
+        if (error) {
+          toast.error("Failed to send voice message");
+          console.error(error);
+        } else {
+          toast.success("Voice message sent!");
+        }
+        setIsSending(false);
+      };
+    } catch (error) {
+      console.error("Error sending voice message:", error);
+      toast.error("Failed to send voice message");
+      setIsSending(false);
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -226,7 +262,20 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                       : "bg-secondary text-foreground rounded-bl-sm"
                   )}
                 >
-                  <p className="text-sm whitespace-pre-wrap">{msg.message_text}</p>
+                  {msg.audio_url ? (
+                    <div className="py-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Mic className="w-4 h-4" />
+                        <span className="text-sm">Voice Message</span>
+                      </div>
+                      <AudioPlayer 
+                        audioUrl={msg.audio_url} 
+                        duration={msg.audio_duration || undefined}
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-sm whitespace-pre-wrap">{msg.message_text}</p>
+                  )}
                   <p className={cn(
                     "text-[10px] mt-1",
                     isSent ? "text-white/70" : "text-muted-foreground"
@@ -243,7 +292,11 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
 
       {/* Message Input */}
       <div className="p-4 border-t">
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          <VoiceRecorder 
+            onRecordingComplete={handleSendVoiceMessage}
+            disabled={isSending}
+          />
           <Input
             placeholder="Type a message..."
             value={newMessage}

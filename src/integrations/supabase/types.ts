@@ -224,6 +224,8 @@ export type Database = {
       }
       messages: {
         Row: {
+          audio_duration: number | null
+          audio_url: string | null
           created_at: string
           id: string
           is_read: boolean
@@ -232,6 +234,8 @@ export type Database = {
           sender_id: string
         }
         Insert: {
+          audio_duration?: number | null
+          audio_url?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -240,6 +244,8 @@ export type Database = {
           sender_id: string
         }
         Update: {
+          audio_duration?: number | null
+          audio_url?: string | null
           created_at?: string
           id?: string
           is_read?: boolean

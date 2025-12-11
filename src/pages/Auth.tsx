@@ -5,8 +5,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import { Mail, Lock, User, ArrowRight, Loader2, Home } from "lucide-react";
+import { Mail, Lock, User, ArrowRight, Loader2, Home, Building, Shield } from "lucide-react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 
@@ -16,6 +17,12 @@ const authSchema = z.object({
   fullName: z.string().optional(),
 });
 
+interface Unit {
+  id: string;
+  name: string;
+  level: string;
+}
+
 const Auth = () => {
   const navigate = useNavigate();
   const { user, isLoading: authLoading } = useAuth();
@@ -24,12 +31,36 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [selectedUnitId, setSelectedUnitId] = useState("");
+  const [selectedRole, setSelectedRole] = useState<"mamur" | "shura" | "amir">("mamur");
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [loadingUnits, setLoadingUnits] = useState(false);
 
   useEffect(() => {
     if (!authLoading && user) {
       navigate("/dashboard");
     }
   }, [user, authLoading, navigate]);
+
+  useEffect(() => {
+    if (!isLogin) {
+      fetchUnits();
+    }
+  }, [isLogin]);
+
+  const fetchUnits = async () => {
+    setLoadingUnits(true);
+    const { data, error } = await supabase
+      .from("units")
+      .select("id, name, level")
+      .order("level", { ascending: true })
+      .order("name", { ascending: true });
+    
+    if (data) {
+      setUnits(data);
+    }
+    setLoadingUnits(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,9 +88,15 @@ const Auth = () => {
         toast({ title: "Welcome back!", description: "You have successfully signed in." });
         navigate("/dashboard");
       } else {
+        if (!selectedUnitId) {
+          toast({ title: "Error", description: "Please select a unit", variant: "destructive" });
+          setIsLoading(false);
+          return;
+        }
+
         const redirectUrl = `${window.location.origin}/dashboard`;
         
-        const { error } = await supabase.auth.signUp({
+        const { data: signUpData, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -77,6 +114,30 @@ const Auth = () => {
           return;
         }
 
+        // If signup successful, assign role to user
+        if (signUpData.user) {
+          // Update profile with assigned unit
+          await supabase
+            .from("profiles")
+            .update({ assigned_unit_id: selectedUnitId })
+            .eq("user_id", signUpData.user.id);
+
+          // Assign role to user (need to wait for trigger to create profile first)
+          setTimeout(async () => {
+            const { error: roleError } = await supabase
+              .from("user_roles")
+              .insert({
+                user_id: signUpData.user!.id,
+                unit_id: selectedUnitId,
+                role: selectedRole
+              });
+            
+            if (roleError) {
+              console.error("Error assigning role:", roleError);
+            }
+          }, 1000);
+        }
+
         toast({ title: "Account created!", description: "Welcome to TablighManager." });
         navigate("/dashboard");
       }
@@ -87,6 +148,20 @@ const Auth = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const getLevelLabel = (level: string) => {
+    const labels: Record<string, string> = {
+      global: "🌍 Global",
+      country: "🏳️ Country",
+      division: "📍 Division",
+      district: "🏢 District",
+      upazila: "🏘️ Upazila",
+      union: "🏡 Union",
+      village: "🏠 Village",
+      unit: "🕌 Unit"
+    };
+    return labels[level] || level;
   };
 
   if (authLoading) {
@@ -129,20 +204,81 @@ const Auth = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {!isLogin && (
-              <div className="space-y-2">
-                <Label htmlFor="fullName">Full Name</Label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input
-                    id="fullName"
-                    type="text"
-                    placeholder="Enter your full name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="pl-10"
-                  />
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="fullName">Full Name</Label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      id="fullName"
+                      type="text"
+                      placeholder="Enter your full name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
                 </div>
-              </div>
+
+                {/* Unit Selection */}
+                <div className="space-y-2">
+                  <Label htmlFor="unit">Select Unit</Label>
+                  <div className="relative">
+                    <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
+                    <Select value={selectedUnitId} onValueChange={setSelectedUnitId}>
+                      <SelectTrigger className="pl-10">
+                        <SelectValue placeholder={loadingUnits ? "Loading units..." : "Select your unit"} />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {units.map((unit) => (
+                          <SelectItem key={unit.id} value={unit.id}>
+                            <span className="flex items-center gap-2">
+                              <span className="text-xs text-muted-foreground">{getLevelLabel(unit.level)}</span>
+                              <span>{unit.name}</span>
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {/* Role Selection */}
+                <div className="space-y-2">
+                  <Label htmlFor="role">Select Role</Label>
+                  <div className="relative">
+                    <Shield className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
+                    <Select value={selectedRole} onValueChange={(v) => setSelectedRole(v as "mamur" | "shura" | "amir")}>
+                      <SelectTrigger className="pl-10">
+                        <SelectValue placeholder="Select your role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="mamur">
+                          <span className="flex items-center gap-2">
+                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">Mamur</span>
+                            <span>General Member</span>
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="shura">
+                          <span className="flex items-center gap-2">
+                            <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded">Shura</span>
+                            <span>Council Member</span>
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="amir">
+                          <span className="flex items-center gap-2">
+                            <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded">Amir</span>
+                            <span>Unit Leader</span>
+                          </span>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    ⚠️ Role assignment requires admin approval for Amir/Shura positions.
+                  </p>
+                </div>
+              </>
             )}
 
             <div className="space-y-2">
