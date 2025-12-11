@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import {
   MessageSquare, ArrowLeft, Mic, Check, CheckCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { RealtimeChannel } from "@supabase/supabase-js";
 
 interface Message {
   id: string;
@@ -41,9 +42,40 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const presenceChannelRef = useRef<RealtimeChannel | null>(null);
 
   const receiverId = contact.contact_user_id || contact.id;
+
+  // Subscribe to presence for typing indicator
+  useEffect(() => {
+    if (!user) return;
+
+    const channelName = [user.id, receiverId].sort().join('-');
+    const presenceChannel = supabase.channel(`typing-${channelName}`)
+      .on('presence', { event: 'sync' }, () => {
+        const state = presenceChannel.presenceState();
+        const otherUserTyping = Object.values(state).flat().some(
+          (presence: any) => presence.user_id === receiverId && presence.is_typing
+        );
+        setIsTyping(otherUserTyping);
+      })
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await presenceChannel.track({ user_id: user.id, is_typing: false });
+        }
+      });
+
+    presenceChannelRef.current = presenceChannel;
+
+    return () => {
+      if (presenceChannelRef.current) {
+        supabase.removeChannel(presenceChannelRef.current);
+      }
+    };
+  }, [user, receiverId]);
 
   useEffect(() => {
     if (user) {
@@ -194,6 +226,30 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     }
   };
 
+  const handleTyping = useCallback(async () => {
+    if (!presenceChannelRef.current || !user) return;
+
+    // Update presence to show typing
+    await presenceChannelRef.current.track({ user_id: user.id, is_typing: true });
+
+    // Clear existing timeout
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+
+    // Set timeout to stop typing indicator after 2 seconds
+    typingTimeoutRef.current = setTimeout(async () => {
+      if (presenceChannelRef.current && user) {
+        await presenceChannelRef.current.track({ user_id: user.id, is_typing: false });
+      }
+    }, 2000);
+  }, [user]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setNewMessage(e.target.value);
+    handleTyping();
+  };
+
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -325,6 +381,20 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
             );
           })
         )}
+        
+        {/* Typing Indicator */}
+        {isTyping && (
+          <div className="flex justify-start">
+            <div className="bg-secondary text-muted-foreground px-4 py-2 rounded-2xl rounded-bl-sm">
+              <div className="flex items-center gap-1">
+                <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+              </div>
+            </div>
+          </div>
+        )}
+        
         <div ref={messagesEndRef} />
       </CardContent>
 
@@ -338,7 +408,7 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
           <Input
             placeholder="Type a message..."
             value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
+            onChange={handleInputChange}
             onKeyPress={handleKeyPress}
             className="flex-1"
           />
