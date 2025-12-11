@@ -136,26 +136,33 @@ const Auth = () => {
 
         // If signup successful, assign role to user
         if (signUpData.user) {
-          // Update profile with assigned unit
-          await supabase
+          // First update profile with assigned unit
+          const { error: profileError } = await supabase
             .from("profiles")
             .update({ assigned_unit_id: selectedUnitId })
             .eq("user_id", signUpData.user.id);
+          
+          if (profileError) {
+            console.error("Error updating profile:", profileError);
+          }
 
-          // Assign role to user (need to wait for trigger to create profile first)
-          setTimeout(async () => {
-            const { error: roleError } = await supabase
-              .from("user_roles")
-              .insert({
-                user_id: signUpData.user!.id,
-                unit_id: selectedUnitId,
-                role: selectedRole
-              });
-            
-            if (roleError) {
-              console.error("Error assigning role:", roleError);
-            }
-          }, 1000);
+          // Then assign role to user
+          const { error: roleError } = await supabase
+            .from("user_roles")
+            .insert({
+              user_id: signUpData.user.id,
+              unit_id: selectedUnitId,
+              role: selectedRole
+            });
+          
+          if (roleError) {
+            console.error("Error assigning role:", roleError);
+            toast({ 
+              title: "Warning", 
+              description: "Account created but role assignment failed. Please contact admin.",
+              variant: "destructive" 
+            });
+          }
         }
 
         toast({ title: "Account created!", description: "Welcome to TablighManager." });
