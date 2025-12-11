@@ -5,11 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { 
   Building, Plus, Trash2, Loader2, ChevronDown, ChevronRight, 
-  Globe, Flag, MapPin, Landmark, Home, Users
+  Globe, Flag, MapPin, Landmark, Home, Users, Pencil, X, Check
 } from "lucide-react";
 
 interface Unit {
@@ -48,12 +47,17 @@ export function UnitManagement() {
   const [isLoading, setIsLoading] = useState(true);
   const [expandedUnits, setExpandedUnits] = useState<Set<string>>(new Set());
   
-  // Form state
+  // Form state for adding
   const [showForm, setShowForm] = useState(false);
   const [selectedParent, setSelectedParent] = useState<Unit | null>(null);
   const [newUnitName, setNewUnitName] = useState("");
   const [newUnitDescription, setNewUnitDescription] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+
+  // Edit state
+  const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
 
   useEffect(() => {
     fetchUnits();
@@ -72,7 +76,6 @@ export function UnitManagement() {
       toast({ title: "Error", description: "Failed to load units", variant: "destructive" });
     } else {
       setUnits(data || []);
-      // Auto-expand global unit
       const globalUnit = data?.find(u => u.level === "global");
       if (globalUnit) {
         setExpandedUnits(new Set([globalUnit.id]));
@@ -93,15 +96,12 @@ export function UnitManagement() {
     });
   };
 
-  const getChildUnits = (parentId: string) => {
-    return units.filter(u => u.parent_id === parentId);
-  };
-
   const handleAddChild = (parent: Unit) => {
     setSelectedParent(parent);
     setNewUnitName("");
     setNewUnitDescription("");
     setShowForm(true);
+    setEditingUnit(null);
   };
 
   const handleCreateUnit = async () => {
@@ -140,8 +140,48 @@ export function UnitManagement() {
       setNewUnitName("");
       setNewUnitDescription("");
       setSelectedParent(null);
-      // Expand the parent to show new child
       setExpandedUnits(prev => new Set([...prev, selectedParent.id]));
+      fetchUnits();
+    }
+    setIsSaving(false);
+  };
+
+  const handleEditUnit = (unit: Unit) => {
+    setEditingUnit(unit);
+    setEditName(unit.name);
+    setEditDescription(unit.description || "");
+    setShowForm(false);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingUnit(null);
+    setEditName("");
+    setEditDescription("");
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingUnit || !editName.trim()) {
+      toast({ title: "Error", description: "Please enter a unit name", variant: "destructive" });
+      return;
+    }
+
+    setIsSaving(true);
+    const { error } = await supabase
+      .from("units")
+      .update({
+        name: editName.trim(),
+        description: editDescription.trim() || null,
+      })
+      .eq("id", editingUnit.id);
+
+    if (error) {
+      console.error("Error updating unit:", error);
+      toast({ title: "Error", description: "Failed to update unit", variant: "destructive" });
+    } else {
+      toast({ title: "Updated", description: `${editName} updated successfully` });
+      setEditingUnit(null);
+      setEditName("");
+      setEditDescription("");
       fetchUnits();
     }
     setIsSaving(false);
@@ -153,7 +193,7 @@ export function UnitManagement() {
       return;
     }
 
-    const children = getChildUnits(unit.id);
+    const children = units.filter(u => u.parent_id === unit.id);
     if (children.length > 0) {
       toast({ 
         title: "Error", 
@@ -198,13 +238,14 @@ export function UnitManagement() {
       const isExpanded = expandedUnits.has(unit.id);
       const LevelIcon = getLevelIcon(unit.level);
       const canAddChild = getLevelIndex(unit.level) < UNIT_LEVELS.length - 1;
+      const isEditing = editingUnit?.id === unit.id;
 
       return (
         <div key={unit.id} className="select-none">
           <div 
             className={`flex items-center gap-2 py-2 px-3 rounded-lg hover:bg-secondary/50 transition-colors ${
               depth === 0 ? 'bg-amber-50 dark:bg-amber-900/20' : ''
-            }`}
+            } ${isEditing ? 'ring-2 ring-amber-500' : ''}`}
             style={{ marginLeft: `${depth * 20}px` }}
           >
             {/* Expand/Collapse Button */}
@@ -220,46 +261,95 @@ export function UnitManagement() {
             </button>
 
             {/* Level Icon */}
-            <LevelIcon className="w-4 h-4 text-muted-foreground" />
+            <LevelIcon className="w-4 h-4 text-muted-foreground flex-shrink-0" />
 
-            {/* Unit Info */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-medium text-foreground truncate">{unit.name}</span>
-                <span className="text-xs px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
-                  {getLevelLabel(unit.level)}
-                </span>
+            {/* Unit Info or Edit Form */}
+            {isEditing ? (
+              <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                <Input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Unit name"
+                  className="flex-1 h-8"
+                  autoFocus
+                />
+                <Input
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  placeholder="Description (optional)"
+                  className="flex-1 h-8"
+                />
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={handleSaveEdit}
+                    disabled={isSaving || !editName.trim()}
+                  >
+                    {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 text-green-600" />}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={handleCancelEdit}
+                    disabled={isSaving}
+                  >
+                    <X className="w-4 h-4 text-red-500" />
+                  </Button>
+                </div>
               </div>
-              {unit.description && (
-                <p className="text-xs text-muted-foreground truncate">{unit.description}</p>
-              )}
-            </div>
+            ) : (
+              <>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-foreground truncate">{unit.name}</span>
+                    <span className="text-xs px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
+                      {getLevelLabel(unit.level)}
+                    </span>
+                  </div>
+                  {unit.description && (
+                    <p className="text-xs text-muted-foreground truncate">{unit.description}</p>
+                  )}
+                </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-1">
-              {canAddChild && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => handleAddChild(unit)}
-                  title={`Add ${getNextLevel(unit.level)} under ${unit.name}`}
-                >
-                  <Plus className="w-4 h-4 text-green-600" />
-                </Button>
-              )}
-              {unit.level !== "global" && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => handleDeleteUnit(unit)}
-                  title="Delete unit"
-                >
-                  <Trash2 className="w-4 h-4 text-red-500" />
-                </Button>
-              )}
-            </div>
+                {/* Actions */}
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => handleEditUnit(unit)}
+                    title="Edit unit"
+                  >
+                    <Pencil className="w-4 h-4 text-blue-600" />
+                  </Button>
+                  {canAddChild && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => handleAddChild(unit)}
+                      title={`Add ${getNextLevel(unit.level)} under ${unit.name}`}
+                    >
+                      <Plus className="w-4 h-4 text-green-600" />
+                    </Button>
+                  )}
+                  {unit.level !== "global" && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => handleDeleteUnit(unit)}
+                      title="Delete unit"
+                    >
+                      <Trash2 className="w-4 h-4 text-red-500" />
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Render Children */}
@@ -349,7 +439,7 @@ export function UnitManagement() {
             Unit Hierarchy
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Manage all organizational units. Click + to add sub-units.
+            Manage all organizational units. Click ✏️ to edit, + to add sub-units.
           </p>
         </CardHeader>
         <CardContent>
