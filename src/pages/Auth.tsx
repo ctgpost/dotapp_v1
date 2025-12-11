@@ -247,7 +247,12 @@ const Auth = () => {
                       <SelectTrigger className="pl-10">
                         <SelectValue placeholder={loadingUnits ? "Loading units..." : "Select your unit"} />
                       </SelectTrigger>
-                      <SelectContent className="max-h-60">
+                      <SelectContent className="max-h-60 bg-background z-50">
+                        {units.length === 0 && !loadingUnits && (
+                          <SelectItem value="no-units" disabled>
+                            No units available
+                          </SelectItem>
+                        )}
                         {units.map((unit) => (
                           <SelectItem key={unit.id} value={unit.id}>
                             <span className="flex items-center gap-2">
