@@ -9,11 +9,13 @@ import { SubUnitsList } from "@/components/SubUnitsList";
 import { PublicStatsForm } from "@/components/forms/PublicStatsForm";
 import { ActivitiesForm } from "@/components/forms/ActivitiesForm";
 import { MashwaraForm } from "@/components/forms/MashwaraForm";
+import { CommunicationPanel } from "@/components/CommunicationPanel";
+import { StatsChart } from "@/components/StatsChart";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { 
   Eye, FileText, Shield, 
-  ArrowLeft, Building, Users, Loader2, Plus
+  ArrowLeft, Building, Users, Loader2, Plus, MessageCircle
 } from "lucide-react";
 
 interface Unit {
@@ -248,20 +250,35 @@ export function AdminDashboard() {
           {/* Sub-Units Panel */}
           {myUnit && !selectedSubUnit && (
             <div 
-              className="card-white rounded-xl p-6 animate-fade-up opacity-0 h-fit"
+              className="space-y-6 animate-fade-up opacity-0"
               style={{ animationDelay: "200ms", animationFillMode: "forwards" }}
             >
-              <div className="flex items-center gap-2 mb-4">
-                <Users className="w-5 h-5 text-amber-500" />
-                <h3 className="font-bold text-foreground">Sub-Units</h3>
+              <div className="card-white rounded-xl p-6 h-fit">
+                <div className="flex items-center gap-2 mb-4">
+                  <Users className="w-5 h-5 text-amber-500" />
+                  <h3 className="font-bold text-foreground">Sub-Units</h3>
+                </div>
+                <SubUnitsList 
+                  parentUnitId={myUnit.id} 
+                  onSelectUnit={handleSelectSubUnit}
+                />
               </div>
-              <SubUnitsList 
-                parentUnitId={myUnit.id} 
-                onSelectUnit={handleSelectSubUnit}
-              />
+              
+              {/* Communication Panel */}
+              <CommunicationPanel />
             </div>
           )}
         </div>
+
+        {/* Stats Chart */}
+        {myUnit && !selectedSubUnit && showForm === "none" && (
+          <div 
+            className="mt-6 animate-fade-up opacity-0"
+            style={{ animationDelay: "300ms", animationFillMode: "forwards" }}
+          >
+            <StatsChart unitId={myUnit.id} />
+          </div>
+        )}
       </div>
     </AppLayout>
   );

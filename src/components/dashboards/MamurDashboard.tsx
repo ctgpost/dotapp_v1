@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { UnitSearch } from "@/components/UnitSearch";
 import { PublicStatsView } from "@/components/PublicStatsView";
+import { CommunicationPanel } from "@/components/CommunicationPanel";
 import { Button } from "@/components/ui/button";
 import { Search, User, Clock, Calendar } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -127,6 +128,14 @@ export function MamurDashboard() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* Communication Panel */}
+        <div 
+          className="mt-6 animate-fade-up opacity-0"
+          style={{ animationDelay: "300ms", animationFillMode: "forwards" }}
+        >
+          <CommunicationPanel />
         </div>
       </div>
     </AppLayout>

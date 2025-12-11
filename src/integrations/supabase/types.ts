@@ -52,6 +52,44 @@ export type Database = {
           },
         ]
       }
+      contacts: {
+        Row: {
+          contact_name: string
+          contact_phone: string | null
+          contact_user_id: string | null
+          created_at: string
+          id: string
+          owner_user_id: string
+          unit_id: string | null
+        }
+        Insert: {
+          contact_name: string
+          contact_phone?: string | null
+          contact_user_id?: string | null
+          created_at?: string
+          id?: string
+          owner_user_id: string
+          unit_id?: string | null
+        }
+        Update: {
+          contact_name?: string
+          contact_phone?: string | null
+          contact_user_id?: string | null
+          created_at?: string
+          id?: string
+          owner_user_id?: string
+          unit_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contacts_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       internal_mashwara: {
         Row: {
           agenda: string | null
@@ -89,6 +127,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      messages: {
+        Row: {
+          created_at: string
+          id: string
+          is_read: boolean
+          message_text: string
+          receiver_id: string
+          sender_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message_text: string
+          receiver_id: string
+          sender_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message_text?: string
+          receiver_id?: string
+          sender_id?: string
+        }
+        Relationships: []
       }
       notifications: {
         Row: {

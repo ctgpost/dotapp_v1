@@ -50,6 +50,13 @@
 
     --radius: 0.75rem;
 
+    /* Chart colors */
+    --chart-1: 197 71% 50%;
+    --chart-2: 43 96% 56%;
+    --chart-3: 142 76% 36%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 24 94% 50%;
+
     /* Hierarchy level colors - adjusted for new theme */
     --level-global: 51 100% 50%;
     --level-country: 43 96% 56%;
