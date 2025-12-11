@@ -465,6 +465,7 @@ export type Database = {
           created_at: string
           custom_fields: Json | null
           description: string | null
+          display_order: number | null
           id: string
           level: Database["public"]["Enums"]["unit_level"]
           name: string
@@ -475,6 +476,7 @@ export type Database = {
           created_at?: string
           custom_fields?: Json | null
           description?: string | null
+          display_order?: number | null
           id?: string
           level: Database["public"]["Enums"]["unit_level"]
           name: string
@@ -485,6 +487,7 @@ export type Database = {
           created_at?: string
           custom_fields?: Json | null
           description?: string | null
+          display_order?: number | null
           id?: string
           level?: Database["public"]["Enums"]["unit_level"]
           name?: string
