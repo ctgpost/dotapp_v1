@@ -52,6 +52,50 @@ export type Database = {
           },
         ]
       }
+      admin_directives: {
+        Row: {
+          created_at: string
+          directive_type: string
+          id: string
+          is_read: boolean
+          message: string | null
+          sender_user_id: string
+          target_unit_id: string | null
+          target_user_id: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          directive_type?: string
+          id?: string
+          is_read?: boolean
+          message?: string | null
+          sender_user_id: string
+          target_unit_id?: string | null
+          target_user_id?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string
+          directive_type?: string
+          id?: string
+          is_read?: boolean
+          message?: string | null
+          sender_user_id?: string
+          target_unit_id?: string | null
+          target_user_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_directives_target_unit_id_fkey"
+            columns: ["target_unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       baytul_mal: {
         Row: {
           amount: number

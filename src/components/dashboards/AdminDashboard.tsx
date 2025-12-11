@@ -11,6 +11,8 @@ import { ActivitiesForm } from "@/components/forms/ActivitiesForm";
 import { MashwaraForm } from "@/components/forms/MashwaraForm";
 import { CommunicationPanel } from "@/components/CommunicationPanel";
 import { StatsChart } from "@/components/StatsChart";
+import { AdminTransfer } from "@/components/AdminTransfer";
+import { DirectivesDisplay } from "@/components/DirectivesDisplay";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { 
@@ -109,6 +111,9 @@ export function AdminDashboard() {
   return (
     <AppLayout>
       <div className="p-4 md:p-8">
+        {/* Directives from Super Admin */}
+        <DirectivesDisplay />
+
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
           <div className="animate-fade-up opacity-0" style={{ animationDelay: "0ms", animationFillMode: "forwards" }}>
@@ -266,6 +271,11 @@ export function AdminDashboard() {
               
               {/* Communication Panel */}
               <CommunicationPanel />
+              
+              {/* Admin Transfer (only for non-global amir) */}
+              {primaryRole?.role === "amir" && (
+                <AdminTransfer />
+              )}
             </div>
           )}
         </div>

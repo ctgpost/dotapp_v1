@@ -7,14 +7,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import { Mail, Lock, User, ArrowRight, Loader2, Home, Building, Shield } from "lucide-react";
+import { Mail, Lock, User, ArrowRight, Loader2, Home, Building, Shield, Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const authSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   fullName: z.string().optional(),
+});
+
+const phoneLoginSchema = z.object({
+  phone: z.string().min(6, "Phone number must have at least 6 digits"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
 interface Unit {
@@ -28,7 +34,9 @@ const Auth = () => {
   const { user, isLoading: authLoading } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [loginMethod, setLoginMethod] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [selectedUnitId, setSelectedUnitId] = useState("");
@@ -67,18 +75,28 @@ const Auth = () => {
     setIsLoading(true);
 
     try {
-      // Validate input
-      authSchema.parse({ email, password, fullName: isLogin ? undefined : fullName });
-
       if (isLogin) {
+        let loginEmail = email;
+        let loginPassword = password;
+
+        // If using phone login (for Mamur)
+        if (loginMethod === "phone") {
+          phoneLoginSchema.parse({ phone, password });
+          const phoneDigits = phone.replace(/\D/g, '');
+          loginEmail = `mamur_${phoneDigits}@tabligh.local`;
+          loginPassword = password;
+        } else {
+          authSchema.parse({ email, password });
+        }
+
         const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
+          email: loginEmail,
+          password: loginPassword,
         });
 
         if (error) {
           if (error.message.includes("Invalid login credentials")) {
-            toast({ title: "Error", description: "Invalid email or password", variant: "destructive" });
+            toast({ title: "Error", description: "Invalid credentials. Please check your phone number/email and password.", variant: "destructive" });
           } else {
             toast({ title: "Error", description: error.message, variant: "destructive" });
           }
@@ -281,21 +299,77 @@ const Auth = () => {
               </>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="pl-10"
-                  required
-                />
+            {/* Login Method Tabs */}
+            {isLogin && (
+              <Tabs value={loginMethod} onValueChange={(v) => setLoginMethod(v as "email" | "phone")} className="w-full">
+                <TabsList className="grid w-full grid-cols-2 mb-4">
+                  <TabsTrigger value="email" className="gap-2">
+                    <Mail className="w-4 h-4" />
+                    Email
+                  </TabsTrigger>
+                  <TabsTrigger value="phone" className="gap-2">
+                    <Phone className="w-4 h-4" />
+                    Phone (Mamur)
+                  </TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="email" className="space-y-4 mt-0">
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="Enter your email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+                  </div>
+                </TabsContent>
+                
+                <TabsContent value="phone" className="space-y-4 mt-0">
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone Number</Label>
+                    <div className="relative">
+                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        id="phone"
+                        type="tel"
+                        placeholder="Enter your phone number"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      📱 For Mamur accounts created by admin. Password is last 6 digits of phone.
+                    </p>
+                  </div>
+                </TabsContent>
+              </Tabs>
+            )}
+
+            {/* Email for signup */}
+            {!isLogin && (
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="Enter your email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="pl-10"
+                    required
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
@@ -304,7 +378,7 @@ const Auth = () => {
                 <Input
                   id="password"
                   type="password"
-                  placeholder="Enter your password"
+                  placeholder={isLogin && loginMethod === "phone" ? "Last 6 digits of phone" : "Enter your password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10"
