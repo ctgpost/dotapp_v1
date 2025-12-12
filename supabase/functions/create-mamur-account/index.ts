@@ -6,12 +6,12 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Generate a secure random password
-function generateSecurePassword(length: number = 16): string {
-  const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
-  const array = new Uint8Array(length);
-  crypto.getRandomValues(array);
-  return Array.from(array, (byte) => charset[byte % charset.length]).join('');
+// Generate password from last 6 digits of phone number
+function generatePasswordFromPhone(phone: string): string {
+  const phoneDigits = phone.replace(/\D/g, '');
+  // Get last 6 digits, or pad with zeros if less than 6 digits
+  const last6Digits = phoneDigits.slice(-6).padStart(6, '0');
+  return last6Digits;
 }
 
 serve(async (req) => {
@@ -116,8 +116,8 @@ serve(async (req) => {
     const sanitizedPhone = phoneDigits;
     const email = `mamur_${sanitizedPhone}@tabligh.local`;
     
-    // Generate secure random password
-    const password = generateSecurePassword(16);
+    // Generate password from last 6 digits of phone number
+    const password = generatePasswordFromPhone(contactPhone);
 
     // Check if user already exists
     const { data: existingUsers } = await supabaseAdmin.auth.admin.listUsers();
@@ -178,16 +178,15 @@ serve(async (req) => {
       .eq('owner_user_id', ownerUserId)
       .eq('contact_phone', contactPhone);
 
-    // Return success without exposing the password in response
-    // Password should be communicated securely to the user (e.g., SMS, secure channel)
+    // Return success - password is last 6 digits of phone which admin already knows
     return new Response(
       JSON.stringify({ 
         success: true, 
         userId,
         email,
-        // Only return password for new accounts - admin must securely share this with the user
-        temporaryPassword: existingUser ? undefined : password,
-        message: existingUser ? 'Contact linked to existing user' : 'New mamur account created. Please securely share the temporary password with the user.'
+        message: existingUser 
+          ? 'Contact linked to existing user' 
+          : `Mamur account created! Login: Phone number, Password: last 6 digits of phone (${password})`
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
