@@ -13,6 +13,7 @@ import { CommunicationPanel } from "@/components/CommunicationPanel";
 import { StatsChart } from "@/components/StatsChart";
 import { AdminTransfer } from "@/components/AdminTransfer";
 import { HomeContentManagement } from "@/components/admin/HomeContentManagement";
+import { NiyatApprovalPanel } from "@/components/admin/NiyatApprovalPanel";
 import { DirectivesDisplay } from "@/components/DirectivesDisplay";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -275,6 +276,9 @@ export function AdminDashboard() {
 
               {/* Home Content Management */}
               <HomeContentManagement />
+
+              {/* Niyat Approval Panel */}
+              <NiyatApprovalPanel />
               
               {/* Admin Transfer (only for non-global amir) */}
               {primaryRole?.role === "amir" && (
