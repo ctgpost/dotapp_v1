@@ -96,6 +96,48 @@ export type Database = {
           },
         ]
       }
+      bayan_recordings: {
+        Row: {
+          audio_url: string
+          created_at: string
+          created_by: string
+          duration_minutes: number | null
+          id: string
+          is_global: boolean | null
+          recording_date: string | null
+          recording_type: string
+          speaker_name: string | null
+          title: string
+          unit_id: string | null
+        }
+        Insert: {
+          audio_url: string
+          created_at?: string
+          created_by: string
+          duration_minutes?: number | null
+          id?: string
+          is_global?: boolean | null
+          recording_date?: string | null
+          recording_type: string
+          speaker_name?: string | null
+          title: string
+          unit_id?: string | null
+        }
+        Update: {
+          audio_url?: string
+          created_at?: string
+          created_by?: string
+          duration_minutes?: number | null
+          id?: string
+          is_global?: boolean | null
+          recording_date?: string | null
+          recording_type?: string
+          speaker_name?: string | null
+          title?: string
+          unit_id?: string | null
+        }
+        Relationships: []
+      }
       baytul_mal: {
         Row: {
           amount: number
@@ -178,6 +220,87 @@ export type Database = {
           },
         ]
       }
+      current_jamaats: {
+        Row: {
+          created_at: string
+          created_by: string
+          destination_country: string | null
+          destination_district: string | null
+          destination_location: string | null
+          expected_return_date: string | null
+          id: string
+          jamaat_type: string
+          jimmadar_name: string | null
+          sathi_count: number | null
+          start_date: string
+          status: string | null
+          unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          destination_country?: string | null
+          destination_district?: string | null
+          destination_location?: string | null
+          expected_return_date?: string | null
+          id?: string
+          jamaat_type: string
+          jimmadar_name?: string | null
+          sathi_count?: number | null
+          start_date: string
+          status?: string | null
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          destination_country?: string | null
+          destination_district?: string | null
+          destination_location?: string | null
+          expected_return_date?: string | null
+          id?: string
+          jamaat_type?: string
+          jimmadar_name?: string | null
+          sathi_count?: number | null
+          start_date?: string
+          status?: string | null
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      global_category_stats: {
+        Row: {
+          category: string
+          count: number | null
+          created_at: string
+          id: string
+          region: string | null
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          category: string
+          count?: number | null
+          created_at?: string
+          id?: string
+          region?: string | null
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          category?: string
+          count?: number | null
+          created_at?: string
+          id?: string
+          region?: string | null
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
       internal_mashwara: {
         Row: {
           agenda: string | null
@@ -218,6 +341,54 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      jamaat_niyat: {
+        Row: {
+          amir_name: string | null
+          created_at: string
+          deposit_amount: number | null
+          full_name: string
+          id: string
+          intended_date: string | null
+          jamaat_type: string
+          notes: string | null
+          phone: string
+          status: string
+          unit_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amir_name?: string | null
+          created_at?: string
+          deposit_amount?: number | null
+          full_name: string
+          id?: string
+          intended_date?: string | null
+          jamaat_type: string
+          notes?: string | null
+          phone: string
+          status?: string
+          unit_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amir_name?: string | null
+          created_at?: string
+          deposit_amount?: number | null
+          full_name?: string
+          id?: string
+          intended_date?: string | null
+          jamaat_type?: string
+          notes?: string | null
+          phone?: string
+          status?: string
+          unit_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       mashwara_minutes: {
         Row: {
@@ -492,6 +663,48 @@ export type Database = {
           },
         ]
       }
+      takaza_list: {
+        Row: {
+          created_at: string
+          created_by: string
+          current_count: number | null
+          description: string | null
+          id: string
+          is_active: boolean | null
+          takaza_type: string
+          target_count: number | null
+          title: string
+          unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          current_count?: number | null
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          takaza_type: string
+          target_count?: number | null
+          title: string
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          current_count?: number | null
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          takaza_type?: string
+          target_count?: number | null
+          title?: string
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       units: {
         Row: {
           created_at: string
@@ -535,6 +748,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      upcoming_events: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string | null
+          event_date: string
+          event_time: string | null
+          event_type: string
+          id: string
+          is_global: boolean | null
+          location: string | null
+          title: string
+          unit_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string | null
+          event_date: string
+          event_time?: string | null
+          event_type: string
+          id?: string
+          is_global?: boolean | null
+          location?: string | null
+          title: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          event_date?: string
+          event_time?: string | null
+          event_type?: string
+          id?: string
+          is_global?: boolean | null
+          location?: string | null
+          title?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
