@@ -9,9 +9,10 @@ import { VoiceRecorder, AudioPlayer } from "@/components/VoiceRecorder";
 import { 
   Send, X, Phone, Video, Loader2, 
   MessageSquare, ArrowLeft, Mic, Check, CheckCheck,
-  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft, Search, Clock, Pin, Star
+  Image, Paperclip, Trash2, Edit2, MoreVertical, FileText, Forward, Reply, CornerUpLeft, Search, Clock, Pin, Star,
+  WifiOff, RefreshCw, CloudOff
 } from "lucide-react";
-import { useOfflineMessages, useOfflineCache } from "@/hooks/use-offline";
+import { useOffline } from "@/hooks/use-offline";
 import { cn } from "@/lib/utils";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import {
@@ -27,6 +28,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 
 interface Message {
   id: string;
@@ -45,6 +47,7 @@ interface Message {
   is_pinned?: boolean;
   is_starred?: boolean;
   pending?: boolean;
+  syncFailed?: boolean;
 }
 
 interface Contact {
@@ -61,13 +64,13 @@ interface ChatPanelProps {
 
 export function ChatPanel({ contact, onClose }: ChatPanelProps) {
   const { user } = useAuth();
-  const { isOnline, savePendingMessage, getPendingMessages } = useOfflineMessages();
-  const { cacheMessages, getCachedMessages } = useOfflineCache();
+  const { isOnline, savePendingMessage, getPendingMessages, removePendingMessage, syncPendingMessages, cacheMessages, getCachedMessages } = useOffline();
   const [messages, setMessages] = useState<Message[]>([]);
   const [pendingMessages, setPendingMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const [editText, setEditText] = useState("");
@@ -681,6 +684,39 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
     );
   };
 
+  // Sync pending messages manually
+  const handleSyncPending = async () => {
+    if (!isOnline || pendingMessages.length === 0) return;
+    
+    setIsSyncing(true);
+    let successCount = 0;
+    
+    for (const msg of pendingMessages) {
+      try {
+        const { error } = await supabase.from('messages').insert({
+          sender_id: msg.sender_id,
+          receiver_id: msg.receiver_id,
+          message_text: msg.message_text,
+          reply_to_id: msg.reply_to_id,
+        });
+        
+        if (!error) {
+          await removePendingMessage(msg.id);
+          successCount++;
+        }
+      } catch (e) {
+        console.error('Sync error:', e);
+      }
+    }
+    
+    if (successCount > 0) {
+      setPendingMessages(prev => prev.filter(p => !pendingMessages.slice(0, successCount).find(m => m.id === p.id)));
+      toast.success(`${successCount} টি মেসেজ সিঙ্ক হয়েছে`);
+    }
+    
+    setIsSyncing(false);
+  };
+
   return (
     <>
       <Card className="card-white flex flex-col h-[500px]">
@@ -690,17 +726,44 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
               <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
                 <ArrowLeft className="w-4 h-4" />
               </Button>
-              <div className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center relative">
                 <MessageSquare className="w-5 h-5 text-amber-600" />
+                {!isOnline && (
+                  <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-amber-500 rounded-full flex items-center justify-center">
+                    <WifiOff className="w-2.5 h-2.5 text-white" />
+                  </div>
+                )}
               </div>
               <div>
-                <CardTitle className="text-base">{contact.contact_name}</CardTitle>
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-base">{contact.contact_name}</CardTitle>
+                  {!isOnline && (
+                    <Badge variant="outline" className="h-5 text-[10px] border-amber-300 text-amber-600">
+                      অফলাইন
+                    </Badge>
+                  )}
+                </div>
                 {contact.contact_phone && (
                   <p className="text-xs text-muted-foreground">{contact.contact_phone}</p>
                 )}
               </div>
             </div>
             <div className="flex items-center gap-1">
+              {/* Pending sync button */}
+              {pendingMessages.length > 0 && isOnline && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleSyncPending}
+                  disabled={isSyncing}
+                  className="h-8 w-8 text-blue-600 hover:bg-blue-100 relative"
+                >
+                  <RefreshCw className={cn("w-4 h-4", isSyncing && "animate-spin")} />
+                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-blue-500 text-white text-[10px] rounded-full flex items-center justify-center">
+                    {pendingMessages.length}
+                  </span>
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
@@ -733,6 +796,40 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
             </div>
           </div>
         </CardHeader>
+        
+        {/* Offline Mode Banner */}
+        {!isOnline && (
+          <div className="px-4 py-2 bg-amber-50 border-b flex items-center gap-2 text-sm text-amber-700">
+            <CloudOff className="w-4 h-4" />
+            <span>অফলাইন মোড - মেসেজ পেন্ডিং থাকবে</span>
+          </div>
+        )}
+        
+        {/* Pending Messages Indicator */}
+        {pendingMessages.length > 0 && (
+          <div className="px-4 py-2 bg-blue-50 border-b flex items-center justify-between text-sm">
+            <div className="flex items-center gap-2 text-blue-700">
+              <Clock className="w-4 h-4" />
+              <span>{pendingMessages.length} টি মেসেজ পেন্ডিং</span>
+            </div>
+            {isOnline && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleSyncPending}
+                disabled={isSyncing}
+                className="h-6 text-xs text-blue-600 hover:text-blue-700"
+              >
+                {isSyncing ? (
+                  <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3 h-3 mr-1" />
+                )}
+                সিঙ্ক করুন
+              </Button>
+            )}
+          </div>
+        )}
         
         {/* Search Bar */}
         {showSearch && (
@@ -842,12 +939,20 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                     )}
                     <div
                       className={cn(
-                        "max-w-[75%] px-4 py-2 rounded-2xl",
+                        "max-w-[75%] px-4 py-2 rounded-2xl relative",
                         isSent
-                          ? "bg-amber-500 text-white rounded-br-sm"
+                          ? isPending 
+                            ? "bg-amber-400/80 text-white rounded-br-sm border border-dashed border-amber-600"
+                            : "bg-amber-500 text-white rounded-br-sm"
                           : "bg-secondary text-foreground rounded-bl-sm"
                       )}
                     >
+                      {/* Pending indicator overlay */}
+                      {isPending && (
+                        <div className="absolute -left-2 top-1/2 -translate-y-1/2">
+                          <Clock className="w-4 h-4 text-amber-600 animate-pulse" />
+                        </div>
+                      )}
                       {renderMessageContent(msg)}
                       <div className={cn(
                         "flex items-center gap-1 text-[10px] mt-1",
@@ -862,8 +967,9 @@ export function ChatPanel({ contact, onClose }: ChatPanelProps) {
                         </span>
                         {isSent && (
                           isPending ? (
-                            <span title="পেন্ডিং">
-                              <Clock className="w-3 h-3 text-amber-300" />
+                            <span title="পেন্ডিং - অনলাইন হলে সিঙ্ক হবে" className="flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-amber-200 animate-pulse" />
+                              <span className="text-amber-200">পেন্ডিং</span>
                             </span>
                           ) : msg.is_read ? (
                             <span title="পড়া হয়েছে">
