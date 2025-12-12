@@ -7,8 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useOfflineData } from "@/hooks/use-offline-data";
 import { toast } from "sonner";
-import { Heart, Calendar, Loader2 } from "lucide-react";
+import { Heart, Calendar, Loader2, WifiOff } from "lucide-react";
 
 interface NiyatFormData {
   full_name: string;
@@ -23,6 +24,7 @@ interface NiyatFormData {
 
 export function NiyatFormSection() {
   const { user, profile, roles } = useAuth();
+  const { saveNiyat, isOnline } = useOfflineData();
   const [loading, setLoading] = useState(false);
   const [unitInfo, setUnitInfo] = useState<{ name: string; amirName: string }>({ name: "", amirName: "" });
   const [formData, setFormData] = useState<NiyatFormData>({
@@ -103,7 +105,7 @@ export function NiyatFormSection() {
 
     setLoading(true);
     try {
-      const { error } = await supabase.from("jamaat_niyat").insert({
+      const niyatData = {
         user_id: user.id,
         unit_id: roles[0].unit_id,
         full_name: formData.full_name,
@@ -113,18 +115,23 @@ export function NiyatFormSection() {
         deposit_amount: parseFloat(formData.deposit_amount) || 0,
         intended_date: formData.intended_date || null,
         notes: formData.notes || null
-      });
+      };
 
-      if (error) throw error;
+      const result = await saveNiyat(niyatData);
 
-      toast.success("আলহামদুলিল্লাহ! আপনার নিয়ত জমা হয়েছে");
-      setFormData(prev => ({
-        ...prev,
-        jamaat_type: "",
-        deposit_amount: "",
-        intended_date: "",
-        notes: ""
-      }));
+      if (result.success) {
+        toast.success(result.offline 
+          ? "নিয়ত অফলাইনে সেভ হয়েছে, অনলাইনে সিঙ্ক হবে" 
+          : "আলহামদুলিল্লাহ! আপনার নিয়ত জমা হয়েছে"
+        );
+        setFormData(prev => ({
+          ...prev,
+          jamaat_type: "",
+          deposit_amount: "",
+          intended_date: "",
+          notes: ""
+        }));
+      }
     } catch (error) {
       console.error("Error submitting niyat:", error);
       toast.error("নিয়ত জমা দিতে সমস্যা হয়েছে");
@@ -134,14 +141,15 @@ export function NiyatFormSection() {
   };
 
   if (!user) {
-    return (
-      <Card className="bg-white/95 backdrop-blur shadow-lg border-0">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Heart className="h-5 w-5 text-green-600" />
-            আমিও যাবো ইনশাআল্লাহ
-          </CardTitle>
-        </CardHeader>
+  return (
+    <Card className="bg-white/95 backdrop-blur shadow-lg border-0">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <Heart className="h-5 w-5 text-green-600" />
+          আমিও যাবো ইনশাআল্লাহ
+          {!isOnline && <WifiOff className="h-3 w-3 text-yellow-500" />}
+        </CardTitle>
+      </CardHeader>
         <CardContent>
           <p className="text-muted-foreground text-sm text-center py-4">
             নিয়ত জমা দিতে লগইন করুন

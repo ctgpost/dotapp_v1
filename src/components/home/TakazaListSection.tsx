@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { supabase } from "@/integrations/supabase/client";
-import { ClipboardList, Target, Users, BookOpen, Loader2 } from "lucide-react";
+import { useOfflineData } from "@/hooks/use-offline-data";
+import { ClipboardList, Target, Users, BookOpen, Loader2, WifiOff } from "lucide-react";
 
 interface Takaza {
   id: string;
@@ -31,22 +31,20 @@ const typeIcons: Record<string, React.ReactNode> = {
 export function TakazaListSection() {
   const [takazaList, setTakazaList] = useState<Takaza[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fromCache, setFromCache] = useState(false);
+  const { fetchTakazaList, isOnline } = useOfflineData();
 
   useEffect(() => {
-    fetchTakazaList();
+    loadData();
   }, []);
 
-  const fetchTakazaList = async () => {
+  const loadData = async () => {
     try {
-      const { data, error } = await supabase
-        .from("takaza_list")
-        .select("*")
-        .eq("is_active", true)
-        .order("created_at", { ascending: false })
-        .limit(5);
-
-      if (error) throw error;
-      setTakazaList(data || []);
+      const result = await fetchTakazaList();
+      if (result.data) {
+        setTakazaList(result.data.slice(0, 5) as Takaza[]);
+        setFromCache(result.fromCache);
+      }
     } catch (error) {
       console.error("Error fetching takaza list:", error);
     } finally {
@@ -60,14 +58,15 @@ export function TakazaListSection() {
   };
 
   if (loading) {
-    return (
-      <Card className="bg-white/95 backdrop-blur shadow-lg border-0">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <ClipboardList className="h-5 w-5 text-amber-600" />
-            চলমান তাকাজা তালিকা
-          </CardTitle>
-        </CardHeader>
+  return (
+    <Card className="bg-white/95 backdrop-blur shadow-lg border-0">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <ClipboardList className="h-5 w-5 text-amber-600" />
+          চলমান তাকাজা তালিকা
+          {fromCache && <WifiOff className="h-3 w-3 text-yellow-500" />}
+        </CardTitle>
+      </CardHeader>
         <CardContent className="flex justify-center py-8">
           <Loader2 className="h-6 w-6 animate-spin text-amber-500" />
         </CardContent>
