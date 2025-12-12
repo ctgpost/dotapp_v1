@@ -450,6 +450,7 @@ export function useOffline() {
     // Message functions
     savePendingMessage: messages.savePendingMessage,
     getPendingMessages: messages.getPendingMessages,
+    removePendingMessage: messages.removePendingMessage,
     syncPendingMessages: messages.syncPendingMessages,
   };
 }
