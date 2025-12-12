@@ -15,6 +15,8 @@ import { UnitManagement } from "@/components/UnitManagement";
 import { AdminManagement } from "@/components/AdminManagement";
 import { SuperAdminCommunication } from "@/components/SuperAdminCommunication";
 import { DirectiveHistory } from "@/components/DirectiveHistory";
+import { HomeContentManagement } from "@/components/admin/HomeContentManagement";
+import { NiyatApprovalPanel } from "@/components/admin/NiyatApprovalPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -590,6 +592,12 @@ export function SuperAdminDashboard() {
             {/* Directive History */}
             <div className="mt-6">
               <DirectiveHistory />
+            </div>
+
+            {/* Home Content Management & Niyat Approval */}
+            <div className="grid lg:grid-cols-2 gap-6 mt-6">
+              <HomeContentManagement />
+              <NiyatApprovalPanel />
             </div>
           </TabsContent>
 
