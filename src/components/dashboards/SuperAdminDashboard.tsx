@@ -29,8 +29,9 @@ import { cn } from "@/lib/utils";
 import { ChatPanel } from "@/components/ChatPanel";
 import {
   Crown, Users, Building, Send, MessageCircle, Eye, FileText, Shield,
-  AlertTriangle, Info, Loader2, Phone, Search, Plus, ArrowLeft, Settings, UserCog, MessageSquare
+  AlertTriangle, Info, Loader2, Phone, Search, Plus, ArrowLeft, Settings, UserCog, MessageSquare, BarChart3
 } from "lucide-react";
+import { UnitWiseStatistics } from "@/components/admin/UnitWiseStatistics";
 
 interface UnitAdmin {
   user_id: string;
@@ -61,7 +62,7 @@ interface Unit {
 
 type TabType = "public" | "activities" | "mashwara";
 type FormType = "none" | "public" | "activities" | "mashwara";
-type ViewMode = "admin-panel" | "admin-management" | "communication" | "unit-management" | "my-unit";
+type ViewMode = "admin-panel" | "admin-management" | "communication" | "unit-management" | "my-unit" | "statistics";
 
 export function SuperAdminDashboard() {
   const { user, roles, profile } = useAuth();
@@ -356,10 +357,14 @@ export function SuperAdminDashboard() {
 
         {/* View Mode Tabs */}
         <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as ViewMode)} className="mb-6">
-          <TabsList className="grid w-full max-w-4xl grid-cols-5">
+          <TabsList className="grid w-full max-w-5xl grid-cols-6">
             <TabsTrigger value="admin-panel" className="gap-2">
               <Users className="w-4 h-4" />
               <span className="hidden sm:inline">Admin Panel</span>
+            </TabsTrigger>
+            <TabsTrigger value="statistics" className="gap-2">
+              <BarChart3 className="w-4 h-4" />
+              <span className="hidden sm:inline">স্ট্যাটিস্টিক্স</span>
             </TabsTrigger>
             <TabsTrigger value="admin-management" className="gap-2">
               <UserCog className="w-4 h-4" />
@@ -378,6 +383,11 @@ export function SuperAdminDashboard() {
               <span className="hidden sm:inline">My Unit</span>
             </TabsTrigger>
           </TabsList>
+
+          {/* Statistics View */}
+          <TabsContent value="statistics" className="mt-6">
+            <UnitWiseStatistics />
+          </TabsContent>
 
           {/* Admin Panel View */}
           <TabsContent value="admin-panel" className="mt-6">

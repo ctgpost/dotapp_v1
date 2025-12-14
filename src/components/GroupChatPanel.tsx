@@ -60,13 +60,14 @@ interface GroupChatPanelProps {
 
 export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
   const { user } = useAuth();
-  const { isOnline, savePendingMessage } = useOfflineMessages();
+  const { isOnline, savePendingMessage, getPendingMessages, removePendingMessage, syncPendingMessages } = useOfflineMessages();
   const { cacheData, getCachedData } = useOfflineCache();
   const [messages, setMessages] = useState<Message[]>([]);
   const [pendingMessages, setPendingMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
@@ -77,6 +78,85 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
   const contactUserIds = contacts
     .map(c => c.contact_user_id)
     .filter(Boolean) as string[];
+
+  // Load pending messages on mount
+  useEffect(() => {
+    loadPendingMessages();
+  }, []);
+
+  // Auto-sync when coming online
+  useEffect(() => {
+    if (isOnline && pendingMessages.length > 0) {
+      handleAutoSync();
+    }
+  }, [isOnline]);
+
+  const loadPendingMessages = async () => {
+    const pending = await getPendingMessages();
+    // Filter pending messages for this group
+    const groupPending = pending.filter(msg => 
+      contactUserIds.includes(msg.receiver_id)
+    );
+    setPendingMessages(groupPending.map(p => ({
+      id: p.id,
+      sender_id: p.sender_id,
+      receiver_id: p.receiver_id,
+      message_text: p.message_text,
+      audio_url: p.audio_url || null,
+      audio_duration: p.audio_duration || null,
+      file_url: p.file_url || null,
+      file_type: p.file_type || null,
+      file_name: p.file_name || null,
+      created_at: p.created_at,
+      is_read: false,
+      pending: true
+    })));
+  };
+
+  const handleAutoSync = async () => {
+    if (!user || isSyncing) return;
+    
+    setIsSyncing(true);
+    let successCount = 0;
+    let failCount = 0;
+
+    for (const pendingMsg of pendingMessages) {
+      try {
+        const { error } = await supabase.from("messages").insert({
+          sender_id: pendingMsg.sender_id,
+          receiver_id: pendingMsg.receiver_id,
+          message_text: pendingMsg.message_text,
+          audio_url: pendingMsg.audio_url,
+          audio_duration: pendingMsg.audio_duration,
+          file_url: pendingMsg.file_url,
+          file_type: pendingMsg.file_type,
+          file_name: pendingMsg.file_name
+        });
+
+        if (!error) {
+          await removePendingMessage(pendingMsg.id);
+          successCount++;
+        } else {
+          failCount++;
+        }
+      } catch (err) {
+        failCount++;
+      }
+    }
+
+    // Reload pending messages
+    await loadPendingMessages();
+    
+    if (successCount > 0) {
+      toast.success(`${successCount}টি পেন্ডিং মেসেজ সিঙ্ক হয়েছে`);
+    }
+    if (failCount > 0) {
+      toast.error(`${failCount}টি মেসেজ সিঙ্ক করতে ব্যর্থ`);
+    }
+    
+    setIsSyncing(false);
+    fetchMessages();
+  };
 
   useEffect(() => {
     if (user && contactUserIds.length > 0) {
