@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Calendar, Users, BookOpen, MessageSquare } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Calendar, Users, BookOpen, MessageSquare, WifiOff, RefreshCw } from "lucide-react";
+import { useOfflineData } from "@/hooks/use-offline-data";
+import { Button } from "@/components/ui/button";
 
 interface ActivitiesViewProps {
   unitId: string;
@@ -18,23 +18,26 @@ interface Activity {
 export function ActivitiesView({ unitId }: ActivitiesViewProps) {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isFromCache, setIsFromCache] = useState(false);
+  const { fetchActivities, isOnline } = useOfflineData();
+
+  const loadActivities = async () => {
+    setIsLoading(true);
+    const result = await fetchActivities(unitId);
+    if (result && typeof result === 'object' && 'data' in result && 'fromCache' in result) {
+      const typedResult = result as { data: Activity[] | null; fromCache: boolean };
+      setActivities(typedResult.data || []);
+      setIsFromCache(typedResult.fromCache);
+    } else {
+      setActivities([]);
+      setIsFromCache(!isOnline);
+    }
+    setIsLoading(false);
+  };
 
   useEffect(() => {
-    const fetchActivities = async () => {
-      setIsLoading(true);
-      const { data } = await supabase
-        .from("activities_report")
-        .select("*")
-        .eq("unit_id", unitId)
-        .order("report_date", { ascending: false })
-        .limit(10);
-      
-      setActivities((data as Activity[]) || []);
-      setIsLoading(false);
-    };
-
     if (unitId) {
-      fetchActivities();
+      loadActivities();
     }
   }, [unitId]);
 
@@ -52,6 +55,27 @@ export function ActivitiesView({ unitId }: ActivitiesViewProps) {
 
   return (
     <div className="space-y-4">
+      {/* Offline/Cache indicator */}
+      {(isFromCache || !isOnline) && (
+        <div className="flex items-center justify-between bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+          <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-sm">
+            <WifiOff className="w-4 h-4" />
+            <span>ক্যাশ থেকে দেখানো হচ্ছে</span>
+          </div>
+          {isOnline && (
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={loadActivities}
+              className="h-7 text-amber-700 hover:text-amber-800"
+            >
+              <RefreshCw className="w-3 h-3 mr-1" />
+              রিফ্রেশ
+            </Button>
+          )}
+        </div>
+      )}
+
       {activities.map((activity, index) => (
         <div 
           key={activity.id} 
@@ -65,14 +89,14 @@ export function ActivitiesView({ unitId }: ActivitiesViewProps) {
               </div>
               <div>
                 <p className="font-semibold text-foreground">
-                  {new Date(activity.report_date).toLocaleDateString('en-US', { 
+                  {new Date(activity.report_date).toLocaleDateString('bn-BD', { 
                     weekday: 'short', 
                     month: 'short', 
                     day: 'numeric',
                     year: 'numeric'
                   })}
                 </p>
-                <p className="text-xs text-muted-foreground">Karguzari Report</p>
+                <p className="text-xs text-muted-foreground">কার্যক্রম রিপোর্ট</p>
               </div>
             </div>
           </div>
@@ -82,14 +106,14 @@ export function ActivitiesView({ unitId }: ActivitiesViewProps) {
               <Users className="w-5 h-5 text-amber-500" />
               <div>
                 <p className="text-2xl font-bold text-foreground">{activity.gasht_count}</p>
-                <p className="text-xs text-muted-foreground">Gasht Count</p>
+                <p className="text-xs text-muted-foreground">গাশত সংখ্যা</p>
               </div>
             </div>
             <div className="flex items-center gap-3 p-3 bg-secondary/50 rounded-lg">
               <BookOpen className="w-5 h-5 text-sky-500" />
               <div>
                 <p className="text-2xl font-bold text-foreground">{activity.taleem_sessions}</p>
-                <p className="text-xs text-muted-foreground">Taleem Sessions</p>
+                <p className="text-xs text-muted-foreground">তালিম সেশন</p>
               </div>
             </div>
           </div>
