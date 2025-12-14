@@ -3,8 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Info, MessageCircle, Check, Bell } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, Info, MessageCircle, Check, Bell, WifiOff, RefreshCw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { useOfflineData } from "@/hooks/use-offline-data";
 
 interface Directive {
   id: string;
@@ -19,25 +21,22 @@ export function DirectivesDisplay() {
   const { user } = useAuth();
   const [directives, setDirectives] = useState<Directive[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isFromCache, setIsFromCache] = useState(false);
+  const { fetchDirectives, isOnline } = useOfflineData();
+
+  const loadDirectives = async () => {
+    if (!user) return;
+    setIsLoading(true);
+    const result = await fetchDirectives(user.id);
+    setDirectives((result.data as Directive[]) || []);
+    setIsFromCache(result.fromCache);
+    setIsLoading(false);
+  };
 
   useEffect(() => {
     if (!user) return;
 
-    const fetchDirectives = async () => {
-      const { data, error } = await supabase
-        .from("admin_directives")
-        .select("*")
-        .eq("target_user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(10);
-
-      if (data) {
-        setDirectives(data);
-      }
-      setIsLoading(false);
-    };
-
-    fetchDirectives();
+    loadDirectives();
 
     // Subscribe to new directives
     const channel = supabase
@@ -103,15 +102,38 @@ export function DirectivesDisplay() {
   return (
     <Card className="card-white mb-6">
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Bell className="w-5 h-5 text-amber-500" />
-          Directives from Global Amir
-          {unreadCount > 0 && (
-            <span className="px-2 py-0.5 bg-red-500 text-white rounded-full text-xs">
-              {unreadCount} new
-            </span>
-          )}
-        </CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Bell className="w-5 h-5 text-amber-500" />
+            Directives from Global Amir
+            {unreadCount > 0 && (
+              <span className="px-2 py-0.5 bg-red-500 text-white rounded-full text-xs">
+                {unreadCount} new
+              </span>
+            )}
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            {!isOnline && (
+              <Badge variant="outline" className="text-amber-600 border-amber-300 bg-amber-50">
+                <WifiOff className="w-3 h-3 mr-1" />
+                অফলাইন
+              </Badge>
+            )}
+            {isFromCache && isOnline && (
+              <Badge variant="outline" className="text-sky-600 border-sky-300 bg-sky-50 text-xs">
+                ক্যাশ
+              </Badge>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={loadDirectives}
+              className="h-7"
+            >
+              <RefreshCw className="w-3 h-3" />
+            </Button>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="space-y-3 max-h-[300px] overflow-y-auto">
