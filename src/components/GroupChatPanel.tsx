@@ -8,8 +8,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { 
   ArrowLeft, Send, Loader2, Users, Phone, Mic, 
-  Image, Paperclip, FileText, MoreVertical, Trash2, Forward, Search, Pin, Clock, Check, Star
+  Image, Paperclip, FileText, MoreVertical, Trash2, Forward, Search, Pin, Clock, Check, Star,
+  WifiOff, RefreshCw, CloudOff
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { VoiceRecorder, AudioPlayer } from "./VoiceRecorder";
 import {
   DropdownMenu,
@@ -177,12 +179,56 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
     if (!text.trim() && !audioUrl && !fileUrl) return;
 
     setIsSending(true);
+    
+    const messageText = text.trim() || (audioUrl ? "🎤 Voice message" : fileUrl ? `📎 ${fileName}` : "");
+
+    // If offline, save pending messages
+    if (!isOnline) {
+      for (const receiverId of contactUserIds) {
+        const pendingMsg: Message = {
+          id: `pending-${Date.now()}-${receiverId}`,
+          sender_id: user.id,
+          receiver_id: receiverId,
+          message_text: messageText,
+          audio_url: audioUrl || null,
+          audio_duration: audioDuration || null,
+          file_url: fileUrl || null,
+          file_type: fileType || null,
+          file_name: fileName || null,
+          created_at: new Date().toISOString(),
+          is_read: false,
+          pending: true
+        };
+        
+        await savePendingMessage({
+          id: pendingMsg.id,
+          sender_id: user.id,
+          receiver_id: receiverId,
+          message_text: messageText,
+          is_read: false,
+          audio_url: audioUrl,
+          audio_duration: audioDuration,
+          file_url: fileUrl,
+          file_type: fileType,
+          file_name: fileName,
+          created_at: pendingMsg.created_at,
+          pending: true
+        });
+        
+        setPendingMessages(prev => [...prev, pendingMsg]);
+      }
+      
+      setNewMessage("");
+      toast.info("অফলাইন - মেসেজ পেন্ডিং তালিকায় যুক্ত হয়েছে");
+      setIsSending(false);
+      return;
+    }
 
     const insertPromises = contactUserIds.map(receiverId => 
       supabase.from("messages").insert({
         sender_id: user.id,
         receiver_id: receiverId,
-        message_text: text.trim() || (audioUrl ? "🎤 Voice message" : fileUrl ? `📎 ${fileName}` : ""),
+        message_text: messageText,
         audio_url: audioUrl || null,
         audio_duration: audioDuration || null,
         file_url: fileUrl || null,
@@ -415,8 +461,14 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
                 <Users className="w-5 h-5 text-amber-600" />
               </div>
               <div>
-                <CardTitle className="text-base">
+                <CardTitle className="text-base flex items-center gap-2">
                   গ্রুপ চ্যাট ({contacts.length})
+                  {!isOnline && (
+                    <Badge variant="outline" className="bg-amber-100 text-amber-700 border-amber-300 text-xs">
+                      <WifiOff className="w-3 h-3 mr-1" />
+                      অফলাইন
+                    </Badge>
+                  )}
                 </CardTitle>
                 <p className="text-xs text-muted-foreground truncate max-w-[150px]">
                   {contacts.map(c => c.contact_name).join(", ")}
@@ -424,6 +476,12 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
               </div>
             </div>
             <div className="flex items-center gap-1">
+              {pendingMessages.length > 0 && (
+                <Badge variant="secondary" className="bg-amber-100 text-amber-700 text-xs">
+                  <Clock className="w-3 h-3 mr-1" />
+                  {pendingMessages.length}
+                </Badge>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
@@ -479,19 +537,30 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
               <div className="flex items-center justify-center h-full">
                 <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
               </div>
-            ) : messages.length === 0 ? (
+            ) : messages.length === 0 && pendingMessages.length === 0 ? (
               <div className="flex items-center justify-center h-full text-muted-foreground">
                 <p>এখনো কোনো মেসেজ নেই। কথোপকথন শুরু করুন!</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {messages
+                {/* Offline notice */}
+                {!isOnline && (
+                  <div className="flex items-center justify-center py-2">
+                    <Badge variant="outline" className="bg-amber-50 border-amber-200 text-amber-700">
+                      <CloudOff className="w-3 h-3 mr-1" />
+                      অফলাইন মোড - মেসেজ পেন্ডিং থাকবে
+                    </Badge>
+                  </div>
+                )}
+                {[...messages, ...pendingMessages]
+                  .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
                   .filter(msg => 
                     !searchQuery || 
                     msg.message_text.toLowerCase().includes(searchQuery.toLowerCase())
                   )
                   .map((msg) => {
                     const isSent = msg.sender_id === user?.id;
+                    const isPending = msg.pending;
                   return (
                     <div
                       key={msg.id}
@@ -534,24 +603,36 @@ export function GroupChatPanel({ contacts, onClose }: GroupChatPanelProps) {
                         )}
                         <div
                           className={cn(
-                            "max-w-[80%] rounded-2xl px-4 py-2",
-                            isSent
-                              ? "bg-amber-500 text-white rounded-br-md"
-                              : "bg-secondary text-foreground rounded-bl-md"
+                            "max-w-[80%] rounded-2xl px-4 py-2 relative",
+                            isPending
+                              ? "bg-amber-400/80 text-white rounded-br-md border-2 border-dashed border-amber-300"
+                              : isSent
+                                ? "bg-amber-500 text-white rounded-br-md"
+                                : "bg-secondary text-foreground rounded-bl-md"
                           )}
                         >
+                          {isPending && (
+                            <div className="absolute -top-1 -right-1 w-5 h-5 bg-white rounded-full flex items-center justify-center shadow-sm">
+                              <Clock className="w-3 h-3 text-amber-600 animate-pulse" />
+                            </div>
+                          )}
                           {!isSent && (
                             <p className="text-xs font-medium mb-1 opacity-70">
                               {getContactName(msg.sender_id)}
                             </p>
                           )}
                           {renderMessageContent(msg)}
-                          <p className={cn(
-                            "text-xs mt-1",
-                            isSent ? "text-white/70" : "text-muted-foreground"
-                          )}>
-                            {formatTime(msg.created_at)}
-                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className={cn(
+                              "text-xs mt-1",
+                              isSent ? "text-white/70" : "text-muted-foreground"
+                            )}>
+                              {formatTime(msg.created_at)}
+                            </p>
+                            {isPending && (
+                              <span className="text-xs text-white/80">পেন্ডিং</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
