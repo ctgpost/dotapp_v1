@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { ChevronRight, Globe, Flag, MapPin, Building, Home, Users, Landmark } from "lucide-react";
+import { ChevronRight, Globe, Flag, MapPin, Building, Home, Users, Landmark, WifiOff, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useOfflineData } from "@/hooks/use-offline-data";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 interface SubUnitsListProps {
   parentUnitId: string;
@@ -39,22 +41,20 @@ const levelColors: Record<string, string> = {
 export function SubUnitsList({ parentUnitId, onSelectUnit }: SubUnitsListProps) {
   const [subUnits, setSubUnits] = useState<Unit[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isFromCache, setIsFromCache] = useState(false);
+  const { fetchSubUnits, isOnline } = useOfflineData();
+
+  const loadSubUnits = async () => {
+    setIsLoading(true);
+    const result = await fetchSubUnits(parentUnitId);
+    setSubUnits((result.data as Unit[]) || []);
+    setIsFromCache(result.fromCache);
+    setIsLoading(false);
+  };
 
   useEffect(() => {
-    const fetchSubUnits = async () => {
-      setIsLoading(true);
-      const { data } = await supabase
-        .from("units")
-        .select("id, name, level")
-        .eq("parent_id", parentUnitId)
-        .order("name");
-      
-      setSubUnits((data as Unit[]) || []);
-      setIsLoading(false);
-    };
-
     if (parentUnitId) {
-      fetchSubUnits();
+      loadSubUnits();
     }
   }, [parentUnitId]);
 
@@ -72,6 +72,30 @@ export function SubUnitsList({ parentUnitId, onSelectUnit }: SubUnitsListProps) 
 
   return (
     <div className="space-y-2">
+      {/* Offline/Cache Status */}
+      <div className="flex items-center justify-between mb-2">
+        {!isOnline && (
+          <Badge variant="outline" className="text-amber-600 border-amber-300 bg-amber-50">
+            <WifiOff className="w-3 h-3 mr-1" />
+            অফলাইন
+          </Badge>
+        )}
+        {isFromCache && isOnline && (
+          <Badge variant="outline" className="text-sky-600 border-sky-300 bg-sky-50">
+            ক্যাশ থেকে
+          </Badge>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={loadSubUnits}
+          className="ml-auto h-7 text-xs"
+        >
+          <RefreshCw className="w-3 h-3 mr-1" />
+          রিফ্রেশ
+        </Button>
+      </div>
+
       {subUnits.map((unit) => {
         const Icon = levelIcons[unit.level] || Landmark;
         const colorClass = levelColors[unit.level] || levelColors.unit;

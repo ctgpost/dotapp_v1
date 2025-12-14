@@ -10,6 +10,7 @@ import { PublicStatsForm } from "@/components/forms/PublicStatsForm";
 import { ActivitiesForm } from "@/components/forms/ActivitiesForm";
 import { MashwaraForm } from "@/components/forms/MashwaraForm";
 import { CommunicationPanel } from "@/components/CommunicationPanel";
+import { UnitRoleCommunication } from "@/components/UnitRoleCommunication";
 import { StatsChart } from "@/components/StatsChart";
 import { AdminTransfer } from "@/components/AdminTransfer";
 import { HomeContentManagement } from "@/components/admin/HomeContentManagement";
@@ -273,6 +274,9 @@ export function AdminDashboard() {
               
               {/* Communication Panel */}
               <CommunicationPanel />
+
+              {/* Unit Role Communication - Amir to Shura, Shura to Mamur */}
+              <UnitRoleCommunication />
 
               {/* Home Content Management */}
               <HomeContentManagement />

@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
 import { ChatPanel } from "@/components/ChatPanel";
 import { GroupChatPanel } from "@/components/GroupChatPanel";
 import { toast } from "@/hooks/use-toast";
 import { 
   Users, Phone, MessageCircle, Video, Search, 
-  Loader2, Crown, Shield, Building, UserPlus, X
+  Loader2, Crown, Shield, Building, UserPlus, X, Bell
 } from "lucide-react";
 
 interface UnitAdmin {
@@ -42,6 +43,7 @@ export function SuperAdminCommunication() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAdmins, setSelectedAdmins] = useState<string[]>([]);
   const [isGroupMode, setIsGroupMode] = useState(false);
+  const [newAdminsCount, setNewAdminsCount] = useState(0);
   
   // Chat state
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
@@ -49,6 +51,57 @@ export function SuperAdminCommunication() {
 
   useEffect(() => {
     fetchAdmins();
+
+    // Subscribe to real-time updates for new admin roles
+    const channel = supabase
+      .channel('admin-roles-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'user_roles',
+        },
+        async (payload) => {
+          const newRole = payload.new as { user_id: string; role: string; unit_id: string };
+          if (newRole.role === 'amir' || newRole.role === 'shura') {
+            // Fetch the new admin details
+            const { data: unitData } = await supabase
+              .from('units')
+              .select('id, name, level')
+              .eq('id', newRole.unit_id)
+              .single();
+            
+            const { data: profileData } = await supabase
+              .from('profiles')
+              .select('full_name, phone')
+              .eq('user_id', newRole.user_id)
+              .single();
+
+            if (unitData && unitData.level !== 'global') {
+              const newAdmin: UnitAdmin = {
+                user_id: newRole.user_id,
+                role: newRole.role,
+                unit: unitData,
+                profile: profileData
+              };
+              
+              setAdmins(prev => [newAdmin, ...prev]);
+              setNewAdminsCount(prev => prev + 1);
+              
+              toast({
+                title: "নতুন এডমিন যুক্ত হয়েছে",
+                description: `${profileData?.full_name || 'নতুন'} ${newRole.role === 'amir' ? 'আমীর' : 'শুরা'} হিসেবে যুক্ত হয়েছেন`,
+              });
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   useEffect(() => {
@@ -222,8 +275,24 @@ export function SuperAdminCommunication() {
           <CardTitle className="text-lg flex items-center gap-2">
             <Users className="w-5 h-5 text-amber-500" />
             এডমিনদের সাথে যোগাযোগ
+            {newAdminsCount > 0 && (
+              <Badge variant="destructive" className="ml-2 animate-pulse">
+                <Bell className="w-3 h-3 mr-1" />
+                {newAdminsCount} নতুন
+              </Badge>
+            )}
           </CardTitle>
           <div className="flex gap-2">
+            {newAdminsCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setNewAdminsCount(0)}
+                className="text-xs"
+              >
+                সব দেখা হয়েছে
+              </Button>
+            )}
             <Button
               variant={isGroupMode ? "default" : "outline"}
               size="sm"
