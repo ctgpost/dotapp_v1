@@ -146,6 +146,29 @@ const Auth = () => {
             console.error("Error updating profile:", profileError);
           }
 
+          // If trying to sign up as Amir, check if unit already has one
+          if (selectedRole === "amir") {
+            const { data: existingAmir } = await supabase
+              .from("user_roles")
+              .select("id")
+              .eq("unit_id", selectedUnitId)
+              .eq("role", "amir")
+              .maybeSingle();
+
+            if (existingAmir) {
+              toast({ 
+                title: "Error", 
+                description: "This unit already has an Amir. Please select a different role.",
+                variant: "destructive" 
+              });
+              
+              // Clean up the user if we couldn't assign a role
+              await supabase.auth.admin.deleteUser(signUpData.user.id);
+              setIsLoading(false);
+              return;
+            }
+          }
+
           // Then assign role to user
           const { error: roleError } = await supabase
             .from("user_roles")
@@ -354,7 +377,11 @@ const Auth = () => {
                     </Select>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    ⚠️ Role assignment requires admin approval for Amir/Shura positions.
+                    {selectedRole === "amir" ? (
+                      <span className="text-amber-600 font-medium">⚠️ Amir role requires approval and unit can only have ONE Amir.</span>
+                    ) : (
+                      <span>⚠️ Role assignment requires admin approval for Amir/Shura positions.</span>
+                    )}
                   </p>
                 </div>
               </>

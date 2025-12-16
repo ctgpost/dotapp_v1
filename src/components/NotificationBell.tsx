@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Bell, Check, FileText, BarChart3, Shield, AlertTriangle, Info, MessageCircle, BellRing } from "lucide-react";
+import { Bell, Check, FileText, BarChart3, Shield, AlertTriangle, Info, MessageCircle, BellRing, Users } from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -251,6 +251,8 @@ export function NotificationBell() {
         return <FileText className="w-4 h-4 text-amber-500" />;
       case "internal_mashwara":
         return <Shield className="w-4 h-4 text-purple-500" />;
+      case "new_member_joined":
+        return <Users className="w-4 h-4 text-green-500" />;
       default:
         return <Bell className="w-4 h-4 text-muted-foreground" />;
     }

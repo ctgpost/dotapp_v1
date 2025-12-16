@@ -1,0 +1,48 @@
+## দ্রুত সংক্ষিপ্ত আদেশ (Quick Commands)
+
+### আপনার কাজ সম্পন্ন ✅
+```
+✅ মেম্বার স্ট্যাটাস ফিক্স - UnitMembersList.tsx
+✅ সুপার এডমিন সেটআপ ফাইল তৈরি - EXECUTE_NOW.sql
+✅ গাইড ডকুমেন্ট তৈরি - SETUP_GUIDE_BN.md
+```
+
+### আপনার পরবর্তী পদক্ষেপ
+```
+1. EXECUTE_NOW.sql খুলুন
+2. সব কন্টেন্ট কপি করুন (Ctrl+A, Ctrl+C)
+3. https://app.supabase.com → SQL Editor খুলুন
+4. New Query ক্লিক করুন
+5. পেস্ট করুন (Ctrl+V)
+6. Run বাটন চাপুন
+7. SUCCESS ✓ চেক করুন
+8. ব্রাউজার রিফ্রেশ করুন (Ctrl+Shift+R)
+```
+
+### ফাইল লোকেশন
+```
+📄 EXECUTE_NOW.sql           ← SQL এক্সিকিউট করতে
+📄 SETUP_GUIDE_BN.md        ← বাংলা গাইড
+📄 SETUP_GUIDE_EN.md        ← ইংরেজি গাইড  
+📄 README_SETUP.md          ← বিস্তারিত সারসংক্ষেপ
+```
+
+### ভেরিফিকেশন চেকলিস্ট
+```
+[ ] Display Order Column             ← SUCCESS ✓
+[ ] Super Admin Role Setup           ← SUCCESS ✓  
+[ ] Super Admin User Profile         ← SUCCESS ✓
+[ ] Global Admin Unit                ← SUCCESS ✓
+```
+
+### সাফল্যের সাইন
+```
+✅ নতুন সদস্য সঠিকভাবে দেখা যাবে
+✅ mansurazad@gmail.com super admin হবে
+✅ সব ইউনিট অ্যাক্সেস পাওয়া যাবে
+✅ কমিউনিকেশন কাজ করবে
+```
+
+---
+
+**প্রশ্ন হলে:** README_SETUP.md দেখুন! 📖

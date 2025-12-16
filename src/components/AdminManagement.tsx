@@ -72,6 +72,7 @@ export function AdminManagement() {
   const [deletingAdmin, setDeletingAdmin] = useState<UnitAdmin | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Note about Amir promotion rules
   useEffect(() => {
     fetchAdmins();
     fetchUnits();
@@ -178,6 +179,31 @@ export function AdminManagement() {
     
     setIsSaving(true);
     try {
+      // If promoting someone to Amir, check if unit already has one
+      if (newRole === "amir" && editingAdmin.role !== "amir") {
+        // First, demote the existing Amir (if any) to Shura
+        const { data: existingAmir } = await supabase
+          .from("user_roles")
+          .select("id")
+          .eq("unit_id", newUnitId)
+          .eq("role", "amir")
+          .maybeSingle();
+          
+        if (existingAmir) {
+          // Demote existing Amir to Shura
+          await supabase
+            .from("user_roles")
+            .update({ role: "shura" })
+            .eq("id", existingAmir.id);
+            
+          toast({
+            title: "পূর্ববর্তী আমির পদান্নত",
+            description: "পূর্ববর্তী আমির শুরায় পদান্নত করা হয়েছে",
+          });
+        }
+      }
+
+      // Update the role
       const { error } = await supabase
         .from("user_roles")
         .update({

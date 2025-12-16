@@ -794,6 +794,41 @@ export type Database = {
         }
         Relationships: []
       }
+      unit_members: {
+        Row: {
+          created_at: string
+          id: string
+          is_new: boolean
+          joined_at: string
+          unit_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_new?: boolean
+          joined_at?: string
+          unit_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_new?: boolean
+          joined_at?: string
+          unit_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unit_members_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -840,7 +875,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "amir" | "shura" | "mamur"
+      app_role: "super_admin" | "amir" | "shura" | "mamur"
       unit_level:
         | "global"
         | "country"

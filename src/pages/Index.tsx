@@ -12,6 +12,7 @@ import { CurrentJamaatsSection } from "@/components/home/CurrentJamaatsSection";
 import { GlobalStatsSection } from "@/components/home/GlobalStatsSection";
 import { UpcomingEventsSection } from "@/components/home/UpcomingEventsSection";
 import { UnitMamurContacts } from "@/components/home/UnitMamurContacts";
+import { UnitJoinPanel } from "@/components/UnitJoinPanel";
 
 const hierarchyLevels = [
   { level: "global", name: "Tabligh Global", count: 195 },
@@ -111,6 +112,11 @@ const Index = () => {
               {/* ইউনিটের সদস্যদের সাথে যোগাযোগ */}
               <div className="mt-4">
                 <UnitMamurContacts />
+              </div>
+
+              {/* ইউনিটে যোগ দিন */}
+              <div className="mt-4">
+                <UnitJoinPanel />
               </div>
             </div>
           </section>

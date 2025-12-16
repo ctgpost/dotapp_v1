@@ -31,7 +31,7 @@ interface Unit {
   level: string;
   description: string | null;
   parent_id: string | null;
-  display_order: number;
+  display_order?: number;
 }
 
 type UnitLevel = "global" | "country" | "division" | "district" | "upazila" | "union" | "village" | "unit";
@@ -309,8 +309,7 @@ export function UnitManagement() {
     setIsLoading(true);
     const { data, error } = await supabase
       .from("units")
-      .select("id, name, level, description, parent_id, display_order")
-      .order("display_order", { ascending: true })
+      .select("id, name, level, description, parent_id")
       .order("name", { ascending: true });
 
     if (error) {

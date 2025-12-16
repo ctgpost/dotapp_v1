@@ -3,7 +3,7 @@ import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 interface UserRole {
-  role: "amir" | "shura" | "mamur";
+  role: "super_admin" | "amir" | "shura" | "mamur";
   unit_id: string;
 }
 
@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRoles([]);
   };
 
-  const isAdmin = roles.some(r => r.role === "amir" || r.role === "shura");
+  const isAdmin = roles.some(r => r.role === "super_admin" || r.role === "amir" || r.role === "shura");
 
   return (
     <AuthContext.Provider value={{ 

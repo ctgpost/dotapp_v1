@@ -16,6 +16,7 @@ import { AdminTransfer } from "@/components/AdminTransfer";
 import { HomeContentManagement } from "@/components/admin/HomeContentManagement";
 import { NiyatApprovalPanel } from "@/components/admin/NiyatApprovalPanel";
 import { DirectivesDisplay } from "@/components/DirectivesDisplay";
+import { UnitMembersList } from "@/components/UnitMembersList";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { 
@@ -271,6 +272,12 @@ export function AdminDashboard() {
                   onSelectUnit={handleSelectSubUnit}
                 />
               </div>
+
+              {/* Unit Members List - Show new members */}
+              <UnitMembersList 
+                unitId={myUnit.id}
+                unitName={myUnit.name}
+              />
               
               {/* Communication Panel */}
               <CommunicationPanel />
